@@ -10,11 +10,11 @@ USDC lending on Euler V2 (Arbitrum) against tokenized US stocks and ETFs. **Popp
 
 | Who | Can do | Limited by |
 | --- | --- | --- |
-| Price keeper (automated) | Push prices; pause a name's price | The oracle's per-update and per-window move limits |
+| Price keeper (automated) | Push prices; pause a name's price | The oracle's per-update and per-window move limits. Preferred (D14): keeper keys behind a Safe with Zodiac Roles that allow only price pushes, so a stolen key can't pause any price |
 | Emergency key (on call) | Lower caps and LTVs, or freeze a vault, in seconds | Euler: can only tighten |
 | Cap steward key (automated) | Routine cap changes | Euler: a bounded step per interval |
-| Oracle multisig | Any price or oracle setting | **Nothing**, unless every action is put behind a delay |
-| Ops multisig | Hubs, LTVs, caps, listings | Its signers; optionally a 1-day delay on loosening |
+| Oracle multisig | Any price or oracle setting | **Nothing** as a plain Safe; behind a timelock (recommended), every action waits for the delay |
+| Ops multisig | Hubs, LTVs, caps, listings | Its signers; optionally a 1-day delay on loosening, and a router timelock (listings queued ahead) |
 
 **What bounds a loss** is set in advance: supply caps per name and per issuer sized to exit liquidity; borrow caps kept just above current borrowing and raised daily; LTV buffers sized for weekend gaps; blocking price checks; and a loss reserve. Repay and liquidation always stay open.
 
@@ -28,11 +28,22 @@ USDC lending on Euler V2 (Arbitrum) against tokenized US stocks and ETFs. **Popp
 
 ## Cons
 
-- **A compromised oracle multisig can set any price instantly**, unless every fix is delayed. This is the largest unbounded risk.
-- A stolen price keeper key can wipe every price.
-- Borrowing bursts are limited only by keeping caps tight, which means daily cap raises and "cap reached" errors on busy days.
-- Sanctions screening, the origination fee and issuer maintenance windows are enforced only in Poppie's app and SDK; direct callers bypass them.
+Cons with no zero-contract answer (a peripheral contract solves them):
+
+- **Borrowing bursts are limited only by keeping caps tight**, which means daily cap raises and "cap reached" errors on busy days (P1 solves this).
+- **The oracle multisig is either fast or bounded, not both.** As a plain Safe it can set any price instantly. Behind a timelock (recommended) it is bounded, but every gap fix beyond the breaker and every re-seed waits for the delay, so those names stay stale longer (P3 solves this).
+
+Cons that are off-chain only for callers who skip Poppie's app and SDK:
+
+- Sanctions: issuer tokens and USDC already block listed addresses on-chain; direct hub deposits and borrows aren't screened.
+- The origination fee: direct callers don't pay it (revenue, not risk).
+- Issuer maintenance windows: the issuer's own pause reverts direct calls; windows it doesn't pause on-chain aren't enforced.
+
+Other:
+
 - No way to freeze, seize or return one account's funds.
+
+Not cons once stock contracts are used: a stolen keeper key wiping every price (keeper Roles allow only pushes, D14), and route overwrites without notice (router timelock).
 
 ## Costs
 
@@ -41,7 +52,7 @@ USDC lending on Euler V2 (Arbitrum) against tokenized US stocks and ETFs. **Popp
 | New contract audit | None |
 | Engineering | Deployment scripts, keeper extension (prototyped), monitoring; estimate: POP-50 |
 | Running cost | Keeper about 0.00009 ETH per run (71 names) |
-| Operations | Daily cap raises; an on-call rota for oracle fixes |
+| Operations | Daily cap raises; an on-call rota for oracle fixes, which wait for the timelock; listings queued ahead of the router timelock |
 
 ## Main risks
 

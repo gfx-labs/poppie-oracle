@@ -194,7 +194,7 @@ Set by Poppie: the largest loss from one issuer's collateral turning out unbacke
 | **Wrong price within the oracle's bounds** (keeper bug, bad feed, wrong multiplier) | Keeper's blocking gates (D11) **[Policy]**; per-push breaker and cumulative cap **[v1]**; borrow headroom (R2); emergency freeze | Breaker and cumulative cap per name; R2 across hubs | A wrong price inside the breaker goes live until the next push or a freeze |
 | **Issuer multiplier error** (HONx, SOXX) | Keeper's multiplier gate: unexplained changes are not pushed (KEEP-11) **[Policy]** | The price stays at the last good value | Wrapper balances already reflect the error; the name goes stale until fixed |
 | **Oracle Safe compromised** | Signer hygiene; alerts on every admin call; option to put the oracle admin behind a timelock (D13) | **None** if the admin is a Safe: any price, instantly. With a timelock: nothing lands before the delay | Unbounded (Safe) or slow corrections (timelock). R2 limits how much can be borrowed against a forged price |
-| **Keeper key stolen** | Breaker and cumulative cap **[v1]**; Oracle Safe revokes with `setKeeper`; keeper behind a Safe with Zodiac Roles (D14) | Breaker per push, cumulative cap per window | It can pause **every** asset, wiping every price; recovery is about 12M gas of `adminSetPrice` |
+| **Keeper key stolen** | Breaker and cumulative cap **[v1]**; Oracle Safe revokes with `setKeeper`; preferred: keeper behind a Safe with Zodiac Roles allowing only `keeperPushPrices` (D14) | Breaker per push, cumulative cap per window | With push-only Roles: wrong prices within the breaker until revoked. With a bare keeper key: it can pause **every** asset, wiping every price; recovery is about 12M gas of `adminSetPrice` |
 | **`MS_OPS` compromised** | Signer hygiene; decoded, simulated review; alerts on every governance change; Euler's emergency governor, with optional timelocks (D12) | Without a timelock, nothing: any LTV, route or hook, instantly. With a timelock: visible for the delay and cancellable | Users trust its signers |
 | **Liquidations fail** (thin exit, weekends) | Caps sized to exit depth per priced session, LTV buffers, discounts, session gating, loss reserve (see "Thin liquidity and liquidations") **[Policy]** | Exit depth × cap share per name (R5) | Bad debt above the reserve is socialized (`MS_OPS` turns loss-sharing on) |
 | **Gap through the breaker** (Monday open, earnings) | Price goes stale (borrow, withdraw and liquidation freeze for holders); LTV buffers; pre-built `adminSetPrice` batches | LTV buffer per class | Stale names can't be liquidated until the Oracle Safe signs |
@@ -215,7 +215,7 @@ Set by Poppie: the largest loss from one issuer's collateral turning out unbacke
 | Borrow-cap headroom (cap = borrows + headroom, raised daily) | Cap steward key, within a bounded factor | Daily | Bursts larger than the headroom | Everything | **[Euler]** `CapRiskSteward` |
 | Pause borrows and flash loans on a hub, for a fixed time | Guardian on Euler's `HookTargetGuardian` (D15) | Seconds | Borrowing and flash loans | Repay, liquidation, deposits | **[Euler]** |
 | Disable all operations on a vault | Emergency key (hook role), or `MS_OPS` | Seconds (key) | Everything, including repay and liquidation | Nothing | **[Euler]**; catastrophe only |
-| `pauseAssets` | Keeper or Oracle Safe | Seconds (keeper) | Pricing of a name; wipes its price | — | **[v1]** |
+| `pauseAssets` | Oracle admin; or an on-call role in the keeper Safe (D14, preferred), or a bare keeper key | Seconds (on-call role or keeper key); the timelock delay if the admin is timelocked (D13 option B) | Pricing of a name; wipes its price | — | **[v1]** |
 | Liquidation-LTV cut with a ramp | `MS_OPS` | Hours | Winds a name down | — | **[Euler]** |
 | Earn allocation to a hub to 0 | `MS_OPS` (curator) | Minutes to hours | New lender USDC into a hub | Existing deposits | **[Euler]** |
 | Stop listing an issuer; delist | `MS_OPS` | Hours to days | New exposure | — | **[Policy]** |
@@ -224,17 +224,27 @@ The emergency key holds Euler's emergency roles on `GovernorAccessControlEmergen
 
 ### What this design cannot do
 
-Poppie writes no contracts, so it has no on-chain way to:
+Poppie writes no contracts. That leaves three kinds of gap. `docs/Overview.md`, "What peripheral contracts actually add", maps each to a contract.
 
-- **freeze, seize or return one account's funds**, for a court order, a regulator or a hack victim;
-- **limit borrowing per hour.** The only rate limit is borrow-cap headroom, which costs daily cap raises and "cap reached" errors on busy days;
-- **bound the Oracle Safe.** It either sets any price instantly, or every admin action waits for a timelock, including legitimate gap corrections;
-- **limit how many assets a keeper key can pause.** One stolen key can wipe every price;
-- **list instantly while delaying route overwrites.** Router changes are either all instant or all timelocked;
-- **screen direct contract callers for sanctions**, beyond the issuer tokens' and USDC's own lists;
-- **enforce the origination fee.** The SDK charges it; direct callers don't pay;
-- **enforce issuer pause windows on-chain.** The app and SDK block them; direct callers rely on the issuer's own pause;
-- **cap one account's debt.**
+**No zero-contract answer** (a peripheral contract solves it):
+
+- **Limit borrowing per hour.** The only rate limit is borrow-cap headroom, which costs daily cap raises and "cap reached" errors on busy days (P1);
+- **An oracle admin that is both fast and bounded.** The Oracle Safe either sets any price instantly, or every admin action waits for a timelock, including gap corrections beyond the breaker and re-seeds, which the keeper can't push in one step (P3);
+- **Freeze one account's funds**, for a court order or a regulator (optional P2; legal decision, POP-55);
+- **Cap one account's debt** (P1's cap is easy to dodge with several accounts).
+
+**Enforced off-chain only, for callers who skip Poppie's app and SDK:**
+
+- **Sanctions** on direct hub deposits and borrows. Issuer tokens and USDC already block listed addresses on-chain;
+- **The origination fee.** The SDK charges it; direct callers don't pay;
+- **Issuer pause windows** the issuer doesn't enforce on-chain. Where the issuer pauses its token, direct calls revert anyway.
+
+**Covered with stock contracts, at a small cost:**
+
+- **Keeper pauses.** A keeper Safe with Zodiac Roles allowing only `keeperPushPrices` (D14, preferred) means a stolen keeper key can't pause any price. Cost: a keeper change (KEEP-21); `pauseAssets` moves to a separate on-call role or stays with the oracle admin;
+- **Route overwrites.** A router timelock delays them. Cost: listings wait for the delay too, so they are queued ahead.
+
+No design can **seize or return** funds.
 
 ### What not writing contracts saves
 
@@ -472,7 +482,7 @@ No Poppie-written contract is deployed. Euler's governance contracts are used as
 | `PoppieEulerOracle` | Existing, audited | 1 | `admin`: Oracle Safe. `keeper`: keeper key |
 | `PoppieEulerAdapter` | Existing, audited | 1 | `admin`: `MS_OPS` |
 | USDC/USD fixed-rate oracle | Euler `FixedRateOracle` | 1 | Immutable |
-| EulerRouter | Euler | 1 | Governor: `MS_OPS` |
+| EulerRouter | Euler | 1 | Governor: `MS_OPS`, or a router timelock with `MS_OPS` as proposer (recommended) |
 | Kink IRMs | Euler IRM factory | 1 per band, plus Prime | Set by `MS_OPS` |
 | Hubs (borrow vaults) | EVK | 1 + 3 | `governorAdmin`: Euler's emergency governor (D12); roles held by `MS_OPS` |
 | Escrow vaults | EVK factory, escrow config | 1 per asset | `governorAdmin`: Euler's emergency governor (D12) |
@@ -481,9 +491,9 @@ No Poppie-written contract is deployed. Euler's governance contracts are used as
 | Emergency governor | Euler `GovernorAccessControlEmergency` (D12) | 1, as `governorAdmin` of every vault | Roles: `MS_OPS` (or its timelock), emergency key |
 | Cap steward | Euler `CapRiskSteward` | 1 | Cap steward key, within its factor |
 | Timelocks (optional, D12) | OZ `TimelockController`, via Euler's factory | 0 or 2 | Proposer: `MS_OPS` |
-| Oracle timelock (optional, D13 option B) | OZ `TimelockController` | 0 or 1 | Proposer: Oracle Safe; canceller: a second Safe |
+| Oracle timelock (recommended, D13 option B) | OZ `TimelockController` | 0 or 1 | Proposer: Oracle Safe; canceller: a second Safe |
 | Hub guardian (optional, D15) | Euler `HookTargetGuardian` | 1 | Guardian key |
-| Keeper Safe (optional, D14) | Safe + Zodiac Roles | 1 | Keeper keys may call only `keeperPushPrices`, `pauseAssets` |
+| Keeper Safe (preferred, D14) | Safe + Zodiac Roles | 1 | Keeper keys may call only `keeperPushPrices`. `pauseAssets`, if kept here, goes to a separate on-call role |
 | Oracle Safe, `MS_OPS`, reserve Safe | Safe | 3 | Their signers |
 
 Euler core contracts (EVC, factories, lenses, `ProtocolConfig`) are used at Euler's Arbitrum addresses. The oracle and adapter are compiled with their original settings (solc 0.8.24, `shanghai`) and verified byte-for-byte.
@@ -503,7 +513,7 @@ The oracle and adapter have no role system. Each slot holds one address, which m
 | Slot | Contract | Functions | Changed by | Holder |
 | --- | --- | --- | --- | --- |
 | `admin` | Oracle | `configureAssets`, `setAssetThresholds`, `adminSetPrice`, `setMaxPriceAge`, `setAssetMaxPriceAge`, `setAnchorWindow`, `setKeeper`, `pauseAssets`, `transferAdmin` | `transferAdmin`, then `acceptAdmin` | **Oracle Safe** (D13: or an OZ timelock whose proposer is the Oracle Safe). Kept separate from `MS_OPS` so a compromise of one does not give the other's powers |
-| `keeper` | Oracle | `keeperPushPrices`, `pauseAssets` | `setKeeper` from the oracle admin (instant) | **Keeper key** (KMS); D14: or a keeper Safe with a Zodiac Roles module so several KMS keys can push |
+| `keeper` | Oracle | `keeperPushPrices`, `pauseAssets` | `setKeeper` from the oracle admin (instant) | **Keeper key** (KMS); D14 (preferred): a keeper Safe with a Zodiac Roles module, so several KMS keys can push and none can pause |
 | `admin` | Adapter | `registerBase`, `unregisterBase`, `transferAdmin` | `transferAdmin`, then `acceptAdmin` | **`MS_OPS`**, as part of listing |
 
 **One oracle instance.** One oracle and one adapter handle 500 assets: a 500-asset push measured 3.55M gas (A7). The trade-off is blast radius: one admin and one keeper cover every name.
@@ -513,7 +523,9 @@ The oracle and adapter have no role system. Each slot holds one address, which m
 | Option | Bound | Cost |
 | --- | --- | --- |
 | A. Safe | None. Hardware wallets, independent calldata checks, alerts on every admin event | — |
-| B. Timelock (proposer: Oracle Safe; canceller: a second Safe) | Nothing lands before the delay; any call can be cancelled | Every `adminSetPrice`, including gaps beyond the breaker and re-seeds after a pause, waits for the delay; those names stay stale longer. Emergency `pauseAssets` stays with the keeper |
+| B. Timelock (proposer: Oracle Safe; canceller: a second Safe) | Nothing lands before the delay; any call can be cancelled | Every `adminSetPrice`, including gaps beyond the breaker and re-seeds after a pause, waits for the delay; those names stay stale longer. Emergency `pauseAssets` needs an instant holder: an on-call role in the keeper Safe (D14) |
+
+**Recommended at launch: option B.** The keeper can't replace the admin for large fixes: a gap beyond the breaker or above +100% reverts as one push, walking the price in steps puts a wrong price live and breaks the keeper's verified-prices rule, and a wiped price can only be re-seeded by `adminSetPrice`. Only P3 (peripheral design) gives fast fixes and a bound together.
 
 ### 2. Stock Euler governance
 
@@ -538,7 +550,7 @@ Two settings for `MS_OPS`'s own calls (D12):
 | Component | How its access is set | Holder |
 | --- | --- | --- |
 | EVK vault (hub, escrow) | `setGovernorAdmin` | Euler's emergency governor (D12) |
-| EulerRouter | `transferGovernance` | `MS_OPS`, or the same timelock (whether Euler's governor can front the router: POP-33) |
+| EulerRouter | `transferGovernance` | `MS_OPS`, or a timelock (recommended: the vault timelock or a router-only one, so only router changes wait; whether Euler's governor can front the router: POP-33). Under a timelock, listings are queued ahead: the asset is configured and seeded first anyway |
 | Euler Earn | `transferOwnership`, `setCurator`, `setIsAllocator` | Owner and curator: `MS_OPS`. The curator can also allocate |
 | Safe | Owners and threshold | As listed above |
 
@@ -556,7 +568,7 @@ A deployment script makes every assignment, and a check script reads them all ba
 
 | Key | On-chain power | Bounded by |
 | --- | --- | --- |
-| Keeper key(s) | Oracle `keeper` slot: push prices, pause assets | Breaker, cumulative cap and staleness **[v1]**; Roles module if D14 |
+| Keeper key(s) | Oracle `keeper` slot: push prices; pause assets only with a bare key | Breaker, cumulative cap and staleness **[v1]**; with D14 (preferred), the Roles module allows only pushes |
 | Emergency key | Lower caps, lower borrow LTVs, disable a vault | Euler's emergency roles: tighten only **[Euler]** |
 | Cap steward key | Raise or lower caps within the steward's factor; set factory IRMs | `CapRiskSteward` **[Euler]** |
 | Guardian key (if D15) | Pause hooked hub operations (borrow, flash loan) for a fixed time | `HookTargetGuardian`'s duration and cooldown **[Euler]** |
@@ -582,7 +594,7 @@ Pauses other than the guardian's have no on-chain time limit; they last until re
 
 - **Keeper key:**
   - can move each price by up to the breaker per push and the cumulative cap per window;
-  - can pause **every** asset, wiping all prices and freezing the market;
+  - as a bare key, can pause **every** asset, wiping all prices and freezing the market. Behind the keeper Safe's push-only Roles (D14, preferred), it can't pause at all;
   - is revoked with `setKeeper` from the oracle admin (or removed from the keeper Safe's Roles module, D14);
   - recovery from a full wipe is about 12M gas of `adminSetPrice` calls. Keep the batch pre-built and rehearsed.
 - **Oracle Safe signers:** can set any price instantly (D13 option A), or queue changes that the canceller can stop (option B).
@@ -697,7 +709,7 @@ The peripheral design overrides D5, D6, D8 and D13–D17. D19 (which peripheral 
 | D2 | Revenue model | Interest fee, rate floor, Earn fees; Euler's `ProtocolConfig` share is 0% on Arbitrum today; every hub needs a fee receiver |
 | D3 | Unmodified OZ `ERC4626` wrappers | Only where the issuer has none |
 | D4 | Cash-dividend issuers | Decided: not at launch |
-| D5 | Listing | Decided: instant, by `MS_OPS` (waits for the delay if D12 is timelocked) |
+| D5 | Listing | Decided: by `MS_OPS`; instant, or queued ahead if the router is behind a timelock (recommended, `docs/Overview.md`) |
 | D6 | `adminSetPrice` | Decided: Oracle Safe only, with an on-call signer rota |
 | D7 | Oracle instances | Decided: one |
 | D8 | Issuer pause windows | Decided: off-chain. App and SDK block deposit and withdraw during published windows; the issuer's on-chain pause enforces; the keeper skips paused names and pages on the second run |
@@ -705,8 +717,8 @@ The peripheral design overrides D5, D6, D8 and D13–D17. D19 (which peripheral 
 | D10 | Reality rTokens | Open: POP-72 |
 | D11 | Second price source | Decided: blocking gates. The stock price must agree with an independent source before the multiplier is applied, and the multiplier must agree with the issuer's API. Either failing skips the name and alerts. Fails closed without fresh data. BSC's check is alert-only. See "Price sources and cross-check". Vendors: POP-84 |
 | D12 | Vault governance | Open: POP-50 |
-| D13 | Oracle admin | Open: POP-50 |
-| D14 | Keeper slot | Open: POP-50 |
+| D13 | Oracle admin | Open: POP-50. Recommended at launch: option B (timelock, second Safe as canceller); P3 later if gap frequency warrants it |
+| D14 | Keeper slot | Open: POP-50. Preferred: a keeper Safe with Zodiac Roles allowing keeper keys only `keeperPushPrices` (needs a keeper change, KEEP-21) |
 | D15 | Hub hook slot | Open: POP-50 |
 | D16 | Origination fee | Open: POP-33 |
 | D17 | Sanctions | Open: POP-55 |
@@ -726,9 +738,9 @@ Ranked by likely impact. The peripheral design keeps items 1–6, changes 7–9 
 8. **`MS_OPS` signing load.** It signs every risk change and every corporate action, so fatigue is a real risk. Every batch is reviewed decoded and simulated.
 9. **Single admin and keeper for all names.** One incident affects every asset. Accepted for simplicity (D7).
 10. **`MS_OPS` holds all structural power.** It can repoint routes, install hooks and change rates, instantly unless D12 is timelocked. Users must trust its signers.
-11. **Single keeper address.** Several processes share one key, which needs careful nonce coordination, unless D14 adds a keeper Safe. A stolen keeper key can pause every asset.
-12. **No per-account or per-hour controls on-chain.** Borrowing bursts are bounded only by cap headroom; stolen funds and sanctioned callers can't be frozen or blocked by Poppie (see "Risk management").
-13. **The Oracle Safe is unbounded,** unless every admin action is delayed (D13).
+11. **Single keeper address.** Several processes share one key, which needs careful nonce coordination, and a stolen key can pause every asset. The preferred keeper Safe with push-only Roles (D14) fixes both.
+12. **No per-hour or per-account controls on-chain.** Borrowing bursts are bounded only by cap headroom (P1 is the only fix). Accounts can't be frozen. Sanctioned direct callers are blocked only by the issuer tokens' and USDC's own lists.
+13. **The Oracle Safe is fast or bounded, not both.** As a Safe it is unbounded; behind a timelock (D13 option B, recommended) every gap fix waits for the delay (P3 is the only fix for both).
 
 Open items: tracked in Linear, project Euler v2 (Poppie).
 
@@ -742,4 +754,4 @@ Open items: tracked in Linear, project Euler v2 (Poppie).
 - **Sanctions:** Poppie screens in its app and SDK; on-chain, only the issuer tokens' and USDC's own lists apply.
 - **Pause windows:** Poppie's app and SDK block deposits and withdrawals of a name during its issuer's published pause windows. Direct calls may revert because of the issuer's own pause. Borrowing, repaying and liquidation continue, but a paused name is not priced, so it can go stale.
 - **Overnight:** names are not priced in the overnight session until a second price source covers it, so they go stale overnight.
-- **Changes:** tightening takes effect immediately. Listings, route changes and risk raises are immediate too, unless D12 is timelocked.
+- **Changes:** tightening takes effect immediately. Risk raises are immediate too, unless D12 is timelocked. Listings and route changes wait for the router timelock, if used.

@@ -17,7 +17,7 @@ IDs used across the docs:
 
 - **Findings:** XS, RH, RE, DN, ON in `issuerResearch/`; KEEP in `evaluation/Keeper.md` (KEEP-1 in `Contracts.md`); A, B, C, DIV, PATH, PAUSE in `evaluation/Contracts.md`.
 - **Decisions (D1–D19):** `zeroContracts/Design.md`, "Decisions"; the peripheral design overrides some in `peripheralContracts/Design.md`.
-- **Gaps between the designs (G1–G12):** `Overview.md`.
+- **Gaps between the designs (G1–G12), and groups 1–4 (what each peripheral contract actually adds):** `Overview.md`.
 - **Risk metrics (R1–R10):** `zeroContracts/Design.md`, "Risk metrics".
 - **Peripheral contracts (P1–P5):** `peripheralContracts/Design.md`, "Contract specifications".
 

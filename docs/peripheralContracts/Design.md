@@ -7,13 +7,15 @@
 - **Unchanged:** the audited v1 oracle and adapter, and every stock Euler, Safe and OpenZeppelin contract. Nothing is forked or modified.
 - **Added:** five small, immutable Poppie contracts that hold no funds. Each is optional and can be added on its own; P4's keys are managed through P3 when P3 is present, otherwise by the Oracle Safe.
 
-| Contract | Plugs into | Purpose |
-| --- | --- | --- |
-| P1 hub guard | Each hub's hook | Hourly borrow limit; renewable guardian pause; sanctions screening; enforced origination fee; flash loans off / on / paused |
-| P2 escrow guard | Each escrow's hook | Issuer pause windows on-chain; guardian deposit pause; sanctions screening; optional account freeze |
-| P3 oracle admin guard | Oracle `admin` | Small price fixes instant, large ones delayed or second-approved |
-| P4 keeper forwarder | Oracle `keeper` | Several keeper keys; limits how many assets a keeper can pause |
-| P5 router governor | Router `governor` | Listings instant; route overwrites timelocked |
+| Contract | Plugs into | Purpose | Group |
+| --- | --- | --- | --- |
+| P1 hub guard | Each hub's hook | Hourly borrow limit; renewable guardian pause; sanctions screening; enforced origination fee; flash loans off / on / paused | 1 (borrow limit); 3 (sanctions, fee); 4 (pause, flash loans) |
+| P2 escrow guard | Each escrow's hook | Issuer pause windows on-chain; guardian deposit pause; sanctions screening; optional account freeze | 3 (sanctions; windows, marginal); optional (freeze) |
+| P3 oracle admin guard | Oracle `admin` | Small price fixes instant, large ones delayed or second-approved | 1 (fast gap fixes); 2 (bounded Oracle Safe) |
+| P4 keeper forwarder | Oracle `keeper` | Several keeper keys; limits how many assets a keeper can pause | 4 |
+| P5 router governor | Router `governor` | Listings instant; route overwrites timelocked | 4 |
+
+**Groups** (defined in `docs/Overview.md`, "What peripheral contracts actually add"): **1** solves a problem with no zero-contract answer; **2** bounds a compromised key; **3** moves a check Poppie already makes off-chain on-chain, for callers who skip the app and SDK; **4** the zero-contract design covers it with stock contracts (keeper Safe with push-only Roles, router timelock, Euler's `HookTargetGuardian`). Only groups 1 and 2 justify building a contract.
 
 **Label added to those of the zero-contract design:** **[Poppie]** = enforced by a Poppie peripheral contract (P1–P5). New code, to be audited; removable by its governor.
 
@@ -40,13 +42,13 @@ In this design `L_event` sets the hub guard's hourly borrow limit; caps can be s
 | **Unbacked or forged collateral** (stolen issuer minter key, issuer upgrade, bridged token) | No bridged tokens **[Policy]**; supply caps per name and issuer (R1) **[Euler]**; hourly borrow limit per hub (R2) **[Poppie]**; guardian pause on borrows and deposits **[Poppie]**; emergency key **[Euler]** | The smaller of R1 and the borrow limit × time to pause | Up to that bound; the reserve covers it (R3) | Rate limit replaces tight cap headroom; no daily cap raises needed |
 | **Wrong price within the oracle's bounds** | Keeper gates (D11) **[Policy]**; breaker and cumulative cap **[v1]**; hourly borrow limit **[Poppie]**; guardian pause | Breaker per name; borrow limit across hubs | A wrong price inside the breaker goes live until the next push or a pause | Same, with the rate limit as the hub-wide bound |
 | **Issuer multiplier error** | Keeper's multiplier gate (KEEP-11) **[Policy]** | Price stays at the last good value | Wrapper balances reflect the error | Same |
-| **Oracle Safe compromised** | Oracle admin guard (P3): moves within ±X% instant, larger ones delayed or second-approved, all cancellable **[Poppie]** | ±X% of the window reference per delay period; anything larger visible for the delay | Repeated small moves, each alerted; the guardian cancels | **Bounded**, where the zero-contract design is unbounded or fully delayed |
-| **Keeper key stolen** | Keeper forwarder (P4): several keys, a pause budget per window, instant revocation by a guardian **[Poppie]**; breaker **[v1]** | Breaker per push; at most N assets paused per window, shared by all keepers | N prices wiped before revocation | Can no longer wipe every price |
-| **`MS_OPS` compromised** | Euler's emergency governor (D12), optional timelocks; add-only router governor (P5): listings instant, overwrites delayed **[Poppie]** | Route overwrites visible for the delay | Without a timelock on vault governance, LTVs and hooks change instantly; it can uninstall Poppie's hooks | Router overwrites delayed without delaying listings |
+| **Oracle Safe compromised** | Oracle admin guard (P3): moves within ±X% instant, larger ones delayed or second-approved, all cancellable **[Poppie]** | ±X% of the window reference per delay period; anything larger visible for the delay | Repeated small moves, each alerted; the guardian cancels | **Fast and bounded.** Zero-contract is one or the other: unbounded (Safe) or every fix delayed (timelock) |
+| **Keeper key stolen** | Keeper forwarder (P4): several keys, a pause budget per window, instant revocation by a guardian **[Poppie]**; breaker **[v1]** | Breaker per push; at most N assets paused per window, shared by all keepers | N prices wiped before revocation | Similar. Zero-contract's keeper Safe with push-only Roles (D14, preferred) already stops keeper pauses; P4 adds guardian revocation |
+| **`MS_OPS` compromised** | Euler's emergency governor (D12), optional timelocks; add-only router governor (P5): listings instant, overwrites delayed **[Poppie]** | Route overwrites visible for the delay | Without a timelock on vault governance, LTVs and hooks change instantly; it can uninstall Poppie's hooks | Similar. A zero-contract router timelock also delays overwrites; P5 only makes listings instant |
 | **Liquidations fail** | Caps sized to exit depth, buffers, discounts, session gating, reserve **[Policy]** | R5 per name | Bad debt above the reserve | Same |
-| **Gap through the breaker** | Stale freeze; LTV buffers; `adminSetPrice` through P3 (instant within ±X%, else delayed or second-approved) | LTV buffer | Large gap corrections wait for the delay or the second Safe | Large corrections slower, small ones as fast |
-| **Issuer burns from, freezes or pauses an escrow** | Per-issuer caps; alerts; escrow guard enforces published pause windows (P2) **[Poppie]** | R1 for that issuer | Escrow cash overstated after a burn | Pause windows enforced on-chain |
-| **Stolen funds or sanctioned users** | Hub and escrow guards screen borrowers, receivers and depositors against Chainalysis's list and Poppie's denylist **[Poppie]**; issuer and USDC lists; optional account freeze (P2, legal decision) | Listed addresses blocked from new positions, also on direct calls | New attackers before listing; fresh addresses; funds can't be seized or returned | **Enforced on-chain**, not just in the app |
+| **Gap through the breaker** | Stale freeze; LTV buffers; `adminSetPrice` through P3 (instant within ±X%, else delayed or second-approved) | LTV buffer | Large gap corrections wait for the second Safe, or the delay | Against a plain Safe: large corrections need a second approval. Against the recommended zero-contract timelock: faster, since the second Safe can land them at once |
+| **Issuer burns from, freezes or pauses an escrow** | Per-issuer caps; alerts; escrow guard enforces published pause windows (P2) **[Poppie]** | R1 for that issuer | Escrow cash overstated after a burn | Marginal: windows also enforced where the issuer doesn't pause on-chain |
+| **Stolen funds or sanctioned users** | Hub and escrow guards screen borrowers, receivers and depositors against Chainalysis's list and Poppie's denylist **[Poppie]**; issuer and USDC lists; optional account freeze (P2, legal decision) | Listed addresses blocked from new positions, also on direct calls | New attackers before listing; fresh addresses; Earn depositors; funds can't be seized or returned | Narrow: issuer tokens and USDC already block listed addresses; this adds direct hub deposits and borrows |
 | **Lender run** | Kink IRM; Earn allocation; utilization alerts; screening of direct lender deposits (not of Earn depositors, nor of hub share transfers) | Utilization above the kink | — | Same |
 | **USDC depeg or blacklist of a hub** | Alerts; guardian pause | — | Fixed-rate route; frozen USDC | Same |
 | **Sequencer outage** | Keeper grace (KEEP-17) | — | — | Same |
@@ -254,7 +256,7 @@ Whoever holds the vault governance roles can still change every setting, includi
 
 ## Contract specifications
 
-Written from scratch; nothing is reused from the `scale` branch, which was a ground-up rebuild. Contracts are added only where they remove a risk that policy can't. Gap IDs (G1–G12) refer to the comparison in `docs/Overview.md`.
+Written from scratch; nothing is reused from the `scale` branch, which was a ground-up rebuild. Only P1's borrow limit and P3 remove a risk that neither policy nor stock contracts can; the rest harden off-chain checks (group 3) or duplicate stock contracts (group 4). All five are specified so any can be adopted. Gap IDs (G1–G12) refer to the comparison in `docs/Overview.md`.
 
 ### Where a contract can plug in
 
@@ -321,7 +323,7 @@ A queued call can be executed during [eta, eta + delay]; then it expires and may
 
 Roles: `setSafe`, `setSecondSafe` and `setBackupKeeper` run only through P3's own submit-then-execute queue, so they are delayed. `setGuardian` is instant and Oracle Safe only. The second Safe cannot appoint the guardian, so it cannot take the role and cancel its own queued replacement (POP-37). `pauseAssets` by the Safe or the guardian records the pre-pause price.
 
-Closes **G3**, Poppie's largest unbounded risk. Cost: gaps beyond the breaker wait for the delay or the second approval.
+Closes **G3** (groups 1 and 2). **Zero-contract alternative:** an OZ timelock as oracle admin (D13 option B) bounds a compromise but delays every fix; a plain Safe is fast but unbounded. Keeper pushes can't replace the admin for gaps beyond the breaker or above +100%, or for re-seeds. Cost of P3: gaps beyond ±X% wait for the second Safe's approval or the delay. Its value depends on how often gaps exceed the breaker.
 
 ### P4. Keeper forwarder (in the oracle `keeper` slot)
 
@@ -329,7 +331,7 @@ Closes **G3**, Poppie's largest unbounded risk. Cost: gaps beyond the breaker wa
 - `pauseAssets` by keepers is limited to N assets per fixed window of configurable length, a budget shared by all keepers. Today a stolen keeper key can pause every asset and wipe every price.
 - `admin` is P3 or the Oracle Safe, and can be rotated (`setAdmin`). Through P3, adding keys and changing the budget or guardian are delayed, including tightening the budget. A guardian revokes a key instantly; so can the admin, instantly only if it is the Oracle Safe directly (through P3, removal is delayed like any other P4 call).
 
-Closes **G4**. Tighter than the zero-contract Safe-plus-Roles keeper (D14), which needs no new audit but cannot limit pauses.
+Addresses **G4** (group 4). **Zero-contract alternative (D14, preferred):** a keeper Safe whose Zodiac Roles allow keeper keys only `keeperPushPrices`. The v2 keeper never pauses (PAUSE-1), so a stolen key can't pause any price, which is stricter than P4's budget of N. `pauseAssets` goes to a separate on-call role. P4 adds only guardian revocation without a Safe signature. Not planned.
 
 ### P5. Add-only router governor (in the router `governor` slot)
 
@@ -338,7 +340,7 @@ Closes **G4**. Tighter than the zero-contract Safe-plus-Roles keeper (D14), whic
 - Neither ever shadows an existing route or resolved vault.
 - Overwrites, deletions, the fallback oracle and `transferGovernance` go through the timelock's `execute`. `opsSafe` and `timelock` are immutable (no role setters).
 
-Closes **G6** without delaying listings, unlike the zero-contract timelock.
+Addresses **G6** (group 4). **Zero-contract alternative:** router governance behind a timelock also delays overwrites, deletions and governance transfers. Listings wait for the delay too, but can be queued ahead, since the asset is configured and seeded first anyway. P5 adds only instant listings. Not planned.
 
 ### Not needed as contracts
 
@@ -348,10 +350,12 @@ Closes **G6** without delaying listings, unlike the zero-contract timelock.
 
 ### Suggested order
 
-1. **P3 oracle admin guard.** The only bound on a compromised Oracle Safe.
-2. **P1 hub guard,** with the rate limit, guardian pause and sanctions first; the fee can be switched on later.
-3. **P4 keeper forwarder.**
-4. **P5 router governor** and **P2 escrow guard.**
+Matches the recommendation in `docs/Overview.md`:
+
+1. **P1 hub guard.** The hourly borrow limit has no zero-contract equivalent. Sanctions and the fee come with it; the fee can be switched on later.
+2. **P3 oracle admin guard,** if gaps beyond the breaker are frequent enough that the zero-contract timelock's delay hurts.
+3. **P2 escrow guard** only if counsel requires an account freeze.
+4. **P4 and P5: not planned.** A keeper Safe with push-only Roles and a router timelock cover them.
 
 Poppie can adopt any subset and keep the rest of the zero-contract design. Only P4 relates to another contract: with P3, its keys are added through P3.
 
@@ -413,7 +417,7 @@ In addition to the alerts in the zero-contract design (its "Oracle admin" alert 
 | 1 (~100 assets) | Prime hub plus 3 band hubs; both Earn vaults | Check script passes; alerts live |
 | 2 (→ 500 assets) | More names; more hubs per band if needed | — |
 
-Alternative (recommended in `docs/Overview.md`): launch phase 1 as the zero-contract design and add P1–P5 as each passes audit: P3 and P1 first, since they bound the largest risks.
+Alternative (recommended in `docs/Overview.md`): launch phase 1 as the zero-contract design, with an oracle timelock, a push-only keeper Safe and a router timelock. Then add P1 once audited, and P3 if gap data supports it. P2, P4 and P5 are not planned.
 
 ## Decisions
 
@@ -425,11 +429,11 @@ These replace D5, D6, D8 and D13–D17 of the zero-contract design and add D19. 
 | D6 | `adminSetPrice` | Oracle Safe through P3: within ±X% instant; larger moves delayed or second-approved; on-call signer rota |
 | D8 | Issuer pause windows | On-chain through P2, plus app and SDK; alerts matched to schedules |
 | D13 | Oracle admin | Decided: P3, with second-Safe approval of queued `adminSetPrice`. Instant band ±X% and delay: POP-33 |
-| D14 | Keeper slot | Open: POP-33 |
+| D14 | Keeper slot | Open: POP-33. Preferred: the zero-contract keeper Safe with push-only Roles rather than P4 |
 | D15 | Hub and escrow hooks | Open: POP-33 |
 | D16 | Origination fee | Open: POP-33 |
 | D17 | Sanctions | Open: POP-55 |
-| D19 | Contract set | Open: POP-50 |
+| D19 | Contract set | Open: POP-50. Recommended: P1, then P3 if gap data supports it; P2 only for an account freeze; not P4 or P5 |
 
 ## Known blockers and limitations
 
