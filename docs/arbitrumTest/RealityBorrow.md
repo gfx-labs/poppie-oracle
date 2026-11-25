@@ -1,6 +1,6 @@
 # Reality rAAPL borrow on Arbitrum One (2026-11-25)
 
-A second collateral on the live test instance (`FirstBorrow.md`): Reality's rAAPL, an ERC-8056 token with a static balance whose splits change `uiMultiplier()`. It is priced and escrowed as-is, with no wrapper. The oracle price is AAPL × `uiMultiplier()` (1.0), set by hand, because the v2 keeper supports only xStocks (POP-77). D10 still says not listable; this tests the mechanics only.
+A second collateral on the live test instance, borrowed against and then repaid (`FirstBorrow.md`): Reality's rAAPL, an ERC-8056 token with a static balance whose splits change `uiMultiplier()`. It is priced and escrowed as-is, with no wrapper. The oracle price is AAPL × `uiMultiplier()` (1.0), set by hand, because the v2 keeper supports only xStocks (POP-77). D10 still says not listable; this tests the mechanics only.
 
 **Accounts:**
 - Dev wallet `0x3CB68a6762041aA05E762814A8791CA9d98E79A0`: every role, and the lender.
@@ -49,13 +49,21 @@ The config check passed on-chain: the escrow came from the factory and has no or
 | Approve and deposit 0.014050 rAAPL into the escrow for sub-account 2 | [0xeb9f1963…](https://arbiscan.io/tx/0xeb9f1963471ddb2f7e55f9b0bf8795cc9980db0d2e6e5d511b840ada9accee84), [0xa8027f12…](https://arbiscan.io/tx/0xa8027f12240faa0b182733e3faf31e23fe60f85fca797dfe300063925260c5d1) |
 | EVC batch: enable collateral and controller, borrow 2.00 USDC | [0x86eda86a…](https://arbiscan.io/tx/0x86eda86a3f1b1d97c569b5932d7d6d6e2e629a0a08391950b5a3dadaa654fdee) |
 
-## End state: open loan
+## Repay
 
-- **Sub-account 2:** owes 2.000001 USDC against 0.014050 rAAPL (≈ $5.00).
-  - Borrowing capacity $2.50, so the borrow uses 80% of it.
-  - Liquidation threshold $3.00.
-- **Hub:** 2.000001 borrowed, 3.000074 cash. Sub-account 1 (AAPLx) has no debt.
-- **Dev wallet:** 2.41 USDC, 0.01061 ETH.
+| Step | Tx |
+| --- | --- |
+| Approve 2.10 USDC to the hub | [0x76601968…](https://arbiscan.io/tx/0x76601968d8592442072b72b25142e37c9513007d7800280236a80d93340ecfd8) |
+| EVC batch: `repay(max, sub2)` (2.000002 USDC, including interest), then `disableController` for sub-account 2 | [0xcf2c5970…](https://arbiscan.io/tx/0xcf2c597085db687c91f74c45e53cd2afcc759890eed6ee5ac2ae11ae79ba92fb) |
+| Revoke the leftover allowance | [0x90d8a6fd…](https://arbiscan.io/tx/0x90d8a6fd22a75228d3a706a8b0c459705dc30a09881661021ea98a153a710fff) |
+
+The repay ran with a stale oracle price, which confirms again that repayment doesn't need a fresh price.
+
+## End state
+
+- **Sub-account 2:** no debt and no controller. It still holds 0.014050 rAAPL in the escrow, kept for future tests.
+- **Hub:** no borrows; 5.000076 USDC cash.
+- **Dev wallet:** 0.41 USDC, 0.01061 ETH, 5.0 hub shares.
 
 ## Notes
 
