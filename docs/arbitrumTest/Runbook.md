@@ -123,7 +123,52 @@ Dev wallet on Arbitrum after funding: 0.01023 ETH, 5.394 USDC, 0.02912 AAPLx. De
 
 No contract is deployed yet.
 
-## Mainnet sequence (not run yet)
+## Live deployment (Arbitrum One, 2026-11-25)
+
+Deployed from commit `656bbda` (poppieOracle) and `fa24821` (oracleSystem). The dev wallet `0x3CB6…79A0` holds every role: oracle and adapter admin, keeper, router and vault governor, fee receiver, and lender (EVC account 0). The borrower is its EVC sub-account 1, `0x3CB68A6762041aa05E762814a8791ca9D98e79A1`.
+
+| Contract | Address | Notes |
+| --- | --- | --- |
+| PoppieEulerOracle | `0x4651d9C39786fd9e1e0801B5B4a7F4713B410177` | Verified on Arbiscan. maxPriceAge 3600, anchorWindow 86400 |
+| PoppieEulerAdapter | `0xE2cCa96ccF150Edd6c64e6963913fBa8804FFbAb` | Verified on Arbiscan. Unit of account USD (`0x…0348`), 18 dp |
+| FixedRateOracle USDC/USD | `0x304f2DBbdf3c1f85813a376aB1CD131Dc362Fa3A` | Verified on Arbiscan |
+| EulerRouter | `0x7d48bbcAf0bD29d67D2864458368Ec02B4B636a7` | Verified on Arbiscan |
+| Kink IRM (Euler factory) | `0x0C7b013cA1d546FCfad91ef984C68aF67740565e` | `scale` branch "Prime" placeholder curve |
+| USDC hub (EVK) | `0xC008349b206f5457F8Ed9d0FAFAdF2A1A48e31fe` | Caps 100 / 50 USDC; LTV 50/60 on the escrow; 15% max discount; 10% interest fee |
+| AAPLx escrow (EVK) | `0x3b305f7fE4234f3B787a7c725F13FCB0D4806b4F` | Holds the AAPLx V2 wrapper `0x943B…De8f`; cap 1 share; no oracle |
+
+Listing: AAPLx wrapper, 20% circuit breaker, 30% cumulative cap. Seeded at AAPL $356.14 (Yahoo, 18:49 UTC) × wrapper multiplier 1.003802 = $357.494.
+
+| Step | Txs |
+| --- | --- |
+| Deploy oracle and adapter | `0xdc1f05a4…9698`, `0x998a6f51…b938` |
+| configureAssets, adminSetPrice, registerBase | `0xb6dcb651…7b7e`, `0xac4dee87…cfca8`, `0x3de4bb46…11db` |
+| Lending stack (18 txs) | `0x5357cea0…d335` … `0xbae29e52…8a53` (`broadcast/DeployLendingArb.s.sol/42161/run-latest.json`) |
+| First keeper push, AAPL $356.035 → $357.389 | `0x719c5733…a1c6` (43.5k gas) |
+| Lend 5 USDC; wrap 0.029123 AAPLx; escrow 0.029012 shares for sub-account 1 | `0x97178e32…`, `0x56a06622…`, `0x91071b6b…`, `0xa5b186a0…`, `0xcb2e758e…`, `0xda37f27f…` |
+| EVC batch: enable collateral and controller, borrow 4.50 USDC | `0x0fd4584c…f3a7` |
+
+**End state (2026-11-25 ~19:00 UTC): active borrow.**
+- **Sub-account 1:** owes 4.500001 USDC and holds 0.029012 escrow shares (≈ $10.37).
+  - Against the borrow limit: $5.18 capacity vs $4.50 owed.
+  - Against the liquidation limit: $6.22 vs $4.50.
+- **Hub:** 5.00 USDC supplied, 4.50 borrowed, 0.50 cash.
+- **Dev wallet:** 4.894 USDC, 0.01006 ETH, 5.0 hub shares.
+
+### Operating it
+
+- **Keeper:** each run is one-shot, fed a hand-entered price; there is no Data Streams feed yet.
+  1. Write the AAPL stock price from a web quote into `~/.local/state/poppie-arb-test/prices.json`.
+  2. Run `ORACLE=0x4651…0177 PRICES=~/.local/state/poppie-arb-test/prices.json ../oracleSystem/scripts/v2/local/arb-keeper-once.sh`.
+
+  Keeper state and logs are in `~/.local/state/poppie-arb-test`.
+- **Staleness:** the price goes stale 1 h after the last push. Every account-health check then reverts: borrow, withdraw, and liquidation. Repay still works.
+- **Keep the price fresh before any user action:** run the keeper within the hour before it, and never at the same time as a manual transaction (they share one nonce).
+- **Next test steps:**
+  - liquidate via an LTV cut, as in `test_arb_devWalletSubAccountCycle`;
+  - or repay and unwind.
+
+## Mainnet sequence (reference)
 
 1. Dev wallet `0x3CB6…79A0` (key in `.env` as `MAINNET_PRIVATE_KEY`; import into a Foundry keystore before broadcasting). Generate keeper key K for kms-emu, or reuse the dev wallet (see above).
    Buy collateral in market or extended hours: ≥ $10 USDC → AAPLx via Enso (`enso-route.sh` gives the tx).
