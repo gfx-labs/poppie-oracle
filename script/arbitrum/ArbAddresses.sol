@@ -29,6 +29,10 @@ library ArbAddresses {
     address internal constant NVDAX_WRAPPER = 0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5;
     address internal constant NVDAX_TOKEN = 0xc845b2894dBddd03858fd2D643B4eF725fE0849d;
 
+    // Reality rTokens (ERC-8056: static balance, splits via uiMultiplier; priced and escrowed as-is, no wrapper)
+    address internal constant RAAPL = 0xaBa5e0C80e9f58E391214689fB342049C0d31892;
+    address internal constant RAAPL_USDC_UNIV3_POOL = 0x70A690E54860cA1140cdCe260a1EBa0277cdB806; // 0.05%
+
     /// @dev Holds Backed inventory on Arbitrum; impersonated on forks only to fund test accounts.
     address internal constant BACKED_EOA = 0x5F7A4c11bde4f218f0025Ef444c369d838ffa2aD;
 }

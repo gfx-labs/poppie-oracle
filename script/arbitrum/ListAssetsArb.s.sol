@@ -11,6 +11,11 @@ interface IWrapperView {
     function decimals() external view returns (uint8);
 }
 
+/// @dev ERC-8056 (Reality rTokens): static balances, splits carried by uiMultiplier (1e18 = 1).
+interface IUiMultiplier {
+    function uiMultiplier() external view returns (uint256);
+}
+
 /// @notice Arbitrum TEST instance: oracle listing steps 3 + adapter registration (Design.md "Listing"):
 ///   1. oracle.configureAssets (skips names already configured)
 ///   2. oracle.adminSetPrice = stock USD price x wrapper.convertToAssets(1e18) / 1e18
@@ -21,7 +26,7 @@ interface IWrapperView {
 ///
 /// Env:
 ///   ORACLE, ADAPTER
-///   ASSETS           comma-separated V2 wrapper addresses
+///   ASSETS           comma-separated priced assets: xStocks V2 wrappers or ERC-8056 tokens (Reality)
 ///   STOCK_PRICES     comma-separated 18-dp USD *stock* prices (same order), e.g. from Data Streams.
 ///                    The seed must be within the breaker of the keeper's first push, so take it
 ///                    from the same source the keeper uses, minutes before the first run.
@@ -57,9 +62,15 @@ contract ListAssetsArb is Script {
         vm.stopBroadcast();
     }
 
-    /// @notice Oracle price for a wrapper given the 18-dp stock price.
+    /// @notice Oracle price for an asset given the 18-dp stock price: stock x multiplier. The multiplier is
+    /// `convertToAssets(1e18)` for an xStocks V2 wrapper, else `uiMultiplier()` for an ERC-8056 token (Reality).
     function wrapperPrice(address wrapper, uint256 stockPrice18) public view returns (uint128) {
-        uint256 m = IWrapperView(wrapper).convertToAssets(1e18);
+        uint256 m;
+        try IWrapperView(wrapper).convertToAssets(1e18) returns (uint256 v) {
+            m = v;
+        } catch {
+            m = IUiMultiplier(wrapper).uiMultiplier();
+        }
         uint256 px = stockPrice18 * m / 1e18;
         require(px > 0 && px <= type(uint128).max, "bad price");
         return uint128(px);
