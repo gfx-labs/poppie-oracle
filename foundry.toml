@@ -51,6 +51,26 @@ remappings = [
     "@solady/=lib/euler-price-oracle/lib/solady/src/",
 ]
 
+# ── Arbitrum test instance: lending stack + fork rehearsal ─────────────────
+# script/arbitrum/ (oracle deploy, listing) builds under the default profile so
+# it deploys the audited bytecode. The Euler lending stack script needs the
+# euler-price-oracle remappings, so it lives in script-lending/ with its fork
+# rehearsal in test-arb/ (shanghai, like the audited build):
+#   FOUNDRY_PROFILE=arb-lending forge test            # needs ALCHEMY_API_KEY or ARB_RPC
+#   FOUNDRY_PROFILE=arb-lending forge script script-lending/DeployLendingArb.s.sol ...
+[profile.arb-lending]
+script = "script-lending"
+test = "test-arb"
+cache_path = "cache/arb-lending"
+out = "out/arb-lending"
+remappings = [
+    "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+    "forge-std/=lib/forge-std/src/",
+    "euler-price-oracle/=lib/euler-price-oracle/src/",
+    "ethereum-vault-connector/=lib/euler-price-oracle/lib/ethereum-vault-connector/src/",
+    "@solady/=lib/euler-price-oracle/lib/solady/src/",
+]
+
 # ── Peripheral contracts P1–P5 (src/peripheral) ────────────────────────────
 # Tests live outside `test/` so `forge test` never compiles them. Kept on the
 # audited settings (shanghai) so tests run the production bytecode. EVK is not
