@@ -1,0 +1,83 @@
+{
+  "_comment": "Arbitrum One (42161) TEST instances. Test only: one EOA holds every role. Human-readable view: docs/arbitrumTest/Instances.md",
+  "chainId": 42161,
+  "accounts": {
+    "devWallet": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+    "devSub1": "0x3CB68A6762041aa05E762814a8791ca9D98e79A1",
+    "devSub2": "0x3Cb68A6762041aa05e762814A8791ca9d98e79a2",
+    "okuAgent": "0x644950c41beb265ecbb3c093f83f7f5303e6f500"
+  },
+  "external": {
+    "evc": "0x6302ef0F34100CDDFb5489fbcB6eE1AA95CD1066",
+    "eVaultFactory": "0x78Df1CF5bf06a7f27f2ACc580B934238C1b80D50",
+    "kinkIrmFactory": "0xE055ea126c7704fFCf3Bd8a8F46aC93A6965560E",
+    "usdc": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    "chainalysisSanctions": "0x40C57923924B5c5c5455c48D93317139ADDaC8fb",
+    "sequencerUptimeFeed": "0xFdB631F5EE196F0ed6FAa767959853A9F217697D",
+    "ensoRouter": "0xF75584eF6673aD213a685a1B58Cc0330B8eA22Cf",
+    "aaplxToken": "0x9d275685dC284C8eB1C79f6ABA7a63Dc75ec890a",
+    "aaplxWrapperV2": "0x943BF64D566c32A2Bcd41AC92FB63C111cC9De8f",
+    "rAAPL": "0xaBa5e0C80e9f58E391214689fB342049C0d31892",
+    "rAAPLUsdcUniV3Pool": "0x70A690E54860cA1140cdCe260a1EBa0277cdB806"
+  },
+  "instances": {
+    "A-zeroContract": {
+      "design": "zero-contract: audited oracle + adapter, stock Euler, EOA in every role",
+      "deployedAt": "2026-11-25",
+      "commit": "656bbda",
+      "status": "idle: no debt, no collateral (moved to instance B 2026-11-26); hub empty",
+      "roles": {"oracleAdmin": "devWallet", "oracleKeeper": "devWallet", "adapterAdmin": "devWallet", "routerGovernor": "devWallet", "vaultGovernor": "devWallet", "interestFeeReceiver": "devWallet"},
+      "oracle": "0x4651d9C39786fd9e1e0801B5B4a7F4713B410177",
+      "adapter": "0xE2cCa96ccF150Edd6c64e6963913fBa8804FFbAb",
+      "usdcUsdOracle": "0x304f2DBbdf3c1f85813a376aB1CD131Dc362Fa3A",
+      "router": "0x7d48bbcAf0bD29d67D2864458368Ec02B4B636a7",
+      "irm": "0x0C7b013cA1d546FCfad91ef984C68aF67740565e",
+      "hub": "0xC008349b206f5457F8Ed9d0FAFAdF2A1A48e31fe",
+      "escrows": {
+        "aaplxWrapperV2": "0x3b305f7fE4234f3B787a7c725F13FCB0D4806b4F",
+        "rAAPL": "0x20f2e3AbB5FDdc26B15D4EcED00D7182E2626d1b"
+      },
+      "docs": ["docs/arbitrumTest/FirstBorrow.md", "docs/arbitrumTest/RealityBorrow.md"]
+    },
+    "B-peripheral": {
+      "design": "peripheral: audited oracle + adapter, stock Euler, P1-P5 in the role slots; EOA behind every P-contract role",
+      "deployedAt": "2026-11-26",
+      "commit": "b86cbf3",
+      "status": "no debt; collateral escrowed (sub1 0.029012 AAPLx wrapper shares, sub2 0.014050 rAAPL); 5 USDC lent",
+      "roles": {
+        "oracleAdmin": "P3", "oracleKeeper": "P4", "routerGovernor": "P5", "hubHook": "P1", "escrowHook": "P2",
+        "adapterAdmin": "devWallet", "vaultGovernor": "devWallet", "interestFeeReceiver": "devWallet",
+        "originationFeeReceiver": "okuAgent",
+        "P1": {"owner": "devWallet", "guardian": "devWallet", "denylister": "devWallet"},
+        "P2": {"owner": "devWallet", "guardian": "devWallet", "scheduler": "devWallet", "denylister": "devWallet", "group": "0x0000000000000000000000000000000000000001"},
+        "P3": {"safe": "devWallet", "secondSafe": "devWallet", "guardian": "devWallet", "backupKeeper": "devWallet"},
+        "P4": {"admin": "devWallet", "guardian": "devWallet", "keepers": ["devWallet"]},
+        "P5": {"opsSafe": "devWallet", "timelock": "devWallet"}
+      },
+      "params": {
+        "P1": {"maxFeeBps": 100, "feeBps": 50, "limitUsdc6": 3000000, "limitWindowSec": 3600, "flash": "off", "maxPauseSec": 86400, "hookOps": 20579},
+        "P2": {"maxWindowSec": 3600, "maxWindowsPerDay": 3, "maxPauseSec": 86400, "hookOps": 63},
+        "P3": {"bandBps": 500, "delaySec": 600, "longDelaySec": 1800},
+        "P4": {"pausesPerWindow": 1, "windowSec": 3600},
+        "oracle": {"maxPriceAge": 3600, "anchorWindow": 86400, "breakerBps": 2000, "cumCapBps": 3000},
+        "hub": {"supplyCapUsdc": 100, "borrowCapUsdc": 50, "borrowLtv": 5000, "liqLtv": 6000, "maxLiqDiscountBps": 1500, "interestFeeBps": 1000}
+      },
+      "oracle": "0xEb08689A09A85874bE9705868245e01f8f9e6bd2",
+      "adapter": "0x7af35968F2aD50C71A606D73EB4e58BA5FdD13e3",
+      "usdcUsdOracle": "0x79455eE083D1dA7E9CDce6ED2A14bdC54cE2808d",
+      "router": "0x1C63A6263c2715284A99FC29149B30cAC62d3729",
+      "irm": "0xbD9E1Ab2d2a2892af581432Cb6A94E858463d810",
+      "hub": "0x65A66AF68B5A6baCd6Ae5Ae0691E921cA0098490",
+      "escrows": {
+        "aaplxWrapperV2": "0xb52Bd82A59A3F0E38Aff00625f871fc74a85FD93",
+        "rAAPL": "0xdB3e2EA01381A2f4cDfc37eE14D94Bfe04B02639"
+      },
+      "P1_HubGuard": "0x5D748E2572bC1a9521761819E38100Aff26936c8",
+      "P2_EscrowGuard": "0x94eE3c3C8508a0E3C5CbD3fd220A1A0eE45D2769",
+      "P3_OracleAdminGuard": "0x7759B9f207Caaf8a2549017d7AE7646cD99b398a",
+      "P4_KeeperForwarder": "0xF145f3bDa778B0D71a56b664Cd7f402a1f575865",
+      "P5_RouterGovernor": "0xa640f25957AAdab2C5F3Cf5F98c5bc76e16dAD16",
+      "docs": ["docs/arbitrumTest/PeripheralDemo.md"]
+    }
+  }
+}

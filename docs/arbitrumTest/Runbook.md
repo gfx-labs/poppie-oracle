@@ -1,5 +1,7 @@
 # Arbitrum test instance
 
+> All instance addresses: `Instances.md` and `deployments/arbitrum.json`. Instance B (peripheral): `PeripheralDemo.md`.
+
 A small, real-funds test of the zero-contract design on Arbitrum One: the audited oracle and adapter, the
 v2 keeper running locally, and a one-hub Euler lending stack. Production pieces that need cloud or
 decisions (GCP KMS, Safes, Euler Earn, emergency governor, hooks, Pulumi) are replaced or left out.
