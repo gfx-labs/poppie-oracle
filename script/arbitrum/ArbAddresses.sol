@@ -18,6 +18,9 @@ library ArbAddresses {
     address internal constant USDC = 0xaf88d065e77c8cC2239327C5EDb3A432268e5831; // native USDC, 6 dp
     address internal constant USD = address(840); // ERC-7726 unit of account
 
+    // Chainalysis sanctions oracle (read by P1/P2)
+    address internal constant CHAINALYSIS = 0x40C57923924B5c5c5455c48D93317139ADDaC8fb;
+
     // Chainlink L2 sequencer uptime feed (read by the keeper only)
     address internal constant SEQUENCER_UPTIME_FEED = 0xFdB631F5EE196F0ed6FAa767959853A9F217697D;
 
