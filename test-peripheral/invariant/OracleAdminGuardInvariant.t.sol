@@ -6,7 +6,7 @@ import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {P3Base} from "../lib/P3Base.sol";
 import {PoppieEulerOracle} from "../../src/PoppieEulerOracle.sol";
 import {IPoppieEulerOracle} from "../../src/interfaces/IPoppieEulerOracle.sol";
-import {OracleAdminGuard} from "../../src/peripheral/OracleAdminGuard.sol";
+import {OracleAdminGuard} from "../../src/peripheral/hardening/OracleAdminGuard.sol";
 
 contract P3Handler is Test {
     struct Snap {

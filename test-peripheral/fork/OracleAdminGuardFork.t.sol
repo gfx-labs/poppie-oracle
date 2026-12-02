@@ -5,7 +5,7 @@ import {ForkUtil} from "../lib/ForkUtil.sol";
 import {PoppieEulerOracle} from "../../src/PoppieEulerOracle.sol";
 import {PoppieEulerAdapter} from "../../src/PoppieEulerAdapter.sol";
 import {IPoppieEulerOracle} from "../../src/interfaces/IPoppieEulerOracle.sol";
-import {OracleAdminGuard} from "../../src/peripheral/OracleAdminGuard.sol";
+import {OracleAdminGuard} from "../../src/peripheral/hardening/OracleAdminGuard.sol";
 
 /// @dev Audited oracle + adapter deployed on an Arbitrum fork, pricing a real xStock, with P3 as admin.
 ///      "Safe-shaped": every Safe action is a call from the Safe address; a MultiSend is modelled as

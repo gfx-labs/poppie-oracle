@@ -3,7 +3,9 @@ pragma solidity 0.8.24;
 
 import {P1Base} from "../lib/P1Base.sol";
 import {MockVault} from "../lib/Mocks.sol";
-import {HubGuard} from "../../src/peripheral/HubGuard.sol";
+import {HubGuard} from "../../src/peripheral/capability/HubGuard.sol";
+import {HubDebtCap} from "../../src/peripheral/capability/hub/HubDebtCap.sol";
+import {HubGuardStorage} from "../../src/peripheral/capability/hub/HubGuardStorage.sol";
 
 contract HubGuardDebtCapTest is P1Base {
     address internal other = makeAddr("other");
@@ -22,12 +24,12 @@ contract HubGuardDebtCapTest is P1Base {
     }
 
     function test_overCap_reverts() public {
-        _batchReverts(user, _calls(_b(100e6 + 1, user)), abi.encodeWithSelector(HubGuard.DebtCapExceeded.selector, user));
+        _batchReverts(user, _calls(_b(100e6 + 1, user)), abi.encodeWithSelector(HubDebtCap.DebtCapExceeded.selector, user));
     }
 
     function test_capIsCumulativeAcrossBatches() public {
         _batch(user, 60e6, 0);
-        _batchReverts(user, _calls(_b(41e6, user)), abi.encodeWithSelector(HubGuard.DebtCapExceeded.selector, user));
+        _batchReverts(user, _calls(_b(41e6, user)), abi.encodeWithSelector(HubDebtCap.DebtCapExceeded.selector, user));
         _batch(user, 40e6, 0);
     }
 
@@ -47,7 +49,7 @@ contract HubGuardDebtCapTest is P1Base {
         hub.setDebt(user, 200e6); // e.g. interest accrued past the cap
         vm.prank(user);
         hub.batch(_calls(abi.encodeCall(MockVault.repay, (10e6, user))));
-        _batchReverts(user, _calls(_b(1, user)), abi.encodeWithSelector(HubGuard.DebtCapExceeded.selector, user));
+        _batchReverts(user, _calls(_b(1, user)), abi.encodeWithSelector(HubDebtCap.DebtCapExceeded.selector, user));
     }
 
     function test_capOff_noCheck_noAccountsRecorded() public {
@@ -58,7 +60,7 @@ contract HubGuardDebtCapTest is P1Base {
 
     function test_setDebtCap_onlyOwner() public {
         vm.prank(guardian);
-        vm.expectRevert(HubGuard.Unauthorized.selector);
+        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
         g.setDebtCap(address(hub), 1);
     }
 

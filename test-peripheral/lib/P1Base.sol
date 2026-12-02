@@ -3,7 +3,7 @@ pragma solidity 0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {MockVault, MockEVC, MockSanctions} from "./Mocks.sol";
-import {HubGuard} from "../../src/peripheral/HubGuard.sol";
+import {HubGuard} from "../../src/peripheral/capability/HubGuard.sol";
 import {IEVCSubset} from "../../src/peripheral/interfaces/IEVCSubset.sol";
 import {ISanctionsList} from "../../src/peripheral/interfaces/ISanctionsList.sol";
 import {EVKOps} from "../../src/peripheral/interfaces/IEVaultHook.sol";

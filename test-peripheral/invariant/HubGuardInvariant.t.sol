@@ -4,7 +4,7 @@ pragma solidity 0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {P1Base} from "../lib/P1Base.sol";
 import {MockVault, MockSanctions} from "../lib/Mocks.sol";
-import {HubGuard} from "../../src/peripheral/HubGuard.sol";
+import {HubGuard} from "../../src/peripheral/capability/HubGuard.sol";
 
 contract P1Handler is Test {
     MockVault internal hub;

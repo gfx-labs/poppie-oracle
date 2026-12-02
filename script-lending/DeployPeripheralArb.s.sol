@@ -8,11 +8,11 @@ import {ArbAddresses} from "../script/arbitrum/ArbAddresses.sol";
 import {IGenericFactory, IKinkIRMFactory, IEVault, AmountCap} from "./EulerInterfaces.sol";
 import {IPoppieEulerOracle} from "../src/interfaces/IPoppieEulerOracle.sol";
 import {PoppieEulerAdapter} from "../src/PoppieEulerAdapter.sol";
-import {HubGuard} from "../src/peripheral/HubGuard.sol";
-import {EscrowGuard} from "../src/peripheral/EscrowGuard.sol";
-import {OracleAdminGuard} from "../src/peripheral/OracleAdminGuard.sol";
-import {KeeperForwarder} from "../src/peripheral/KeeperForwarder.sol";
-import {RouterGovernor} from "../src/peripheral/RouterGovernor.sol";
+import {HubGuard} from "../src/peripheral/capability/HubGuard.sol";
+import {EscrowGuard} from "../src/peripheral/capability/EscrowGuard.sol";
+import {OracleAdminGuard} from "../src/peripheral/hardening/OracleAdminGuard.sol";
+import {KeeperForwarder} from "../src/peripheral/hardening/KeeperForwarder.sol";
+import {RouterGovernor} from "../src/peripheral/hardening/RouterGovernor.sol";
 import {IEVCSubset} from "../src/peripheral/interfaces/IEVCSubset.sol";
 import {ISanctionsList} from "../src/peripheral/interfaces/ISanctionsList.sol";
 import {IEulerRouterSubset} from "../src/peripheral/interfaces/IEulerRouterSubset.sol";
@@ -45,7 +45,7 @@ contract DeployPeripheralArb is Script {
     uint32 internal constant ESCROW_OPS = 63;
     address internal constant ESCROW_GROUP = address(1);
 
-    // test parameters (POP-44 placeholders)
+    // test parameters (placeholders; real values: POP-33)
     uint256 internal constant MAX_FEE_BPS = 100;
     uint16 internal constant FEE_BPS = 50;
     uint128 internal constant LIMIT = 3e6; // 3 USDC per window

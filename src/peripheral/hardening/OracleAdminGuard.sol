@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
-import {IPoppieEulerOracle} from "../interfaces/IPoppieEulerOracle.sol";
+import {IPoppieEulerOracle} from "../../interfaces/IPoppieEulerOracle.sol";
 
-/// @title OracleAdminGuard (P3)
+/// @title OracleAdminGuard (P3), hardening tier
 /// @notice Holds the oracle `admin` slot. Tightening calls and in-band prices land instantly;
 ///         everything else waits `delay` (`longDelay` for `transferAdmin`).
+/// @dev Hardening tier: an honest Oracle Safe is already fast. This bounds a compromised or mistaken Oracle
+///      Safe to +-X% per window instantly, with anything larger delayed or second-approved.
 contract OracleAdminGuard {
     struct Ref {
         uint128 price;

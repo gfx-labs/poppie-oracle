@@ -3,7 +3,7 @@ pragma solidity 0.8.24;
 
 import {P3Base} from "../lib/P3Base.sol";
 import {IPoppieEulerOracle} from "../../src/interfaces/IPoppieEulerOracle.sol";
-import {OracleAdminGuard} from "../../src/peripheral/OracleAdminGuard.sol";
+import {OracleAdminGuard} from "../../src/peripheral/hardening/OracleAdminGuard.sol";
 
 contract OracleAdminGuardClassifyTest is P3Base {
     /// @dev Lands `data` through the delay so the next classification sees new state.

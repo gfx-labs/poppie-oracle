@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
-import {IEulerRouterSubset} from "./interfaces/IEulerRouterSubset.sol";
-import {IAdapterSubset} from "./interfaces/IAdapterSubset.sol";
-import {IFactorySubset, IAssetSubset} from "./interfaces/IFactoryAndAssetSubset.sol";
+import {IEulerRouterSubset} from "../interfaces/IEulerRouterSubset.sol";
+import {IAdapterSubset} from "../interfaces/IAdapterSubset.sol";
+import {IFactorySubset, IAssetSubset} from "../interfaces/IFactoryAndAssetSubset.sol";
 
-/// @title RouterGovernor (P5)
+/// @title RouterGovernor (P5), hardening tier
 /// @notice Holds the EulerRouter `governor` slot. Ops adds routes to the Poppie adapter and resolved
 ///         escrow vaults instantly, never changing or shadowing an existing entry. Anything else
 ///         (overwrites, deletions, fallback, `transferGovernance` exit) goes through the timelock.
+/// @dev Hardening tier: an honest ops Safe needs none of this. It delays route overwrites by a compromised
+///      ops Safe; a router timelock covers the same risk with stock contracts.
 contract RouterGovernor {
     IEulerRouterSubset public immutable router;
     IAdapterSubset public immutable adapter;

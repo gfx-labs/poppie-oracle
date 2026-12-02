@@ -4,7 +4,7 @@ pragma solidity 0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {MockVault, MockEVC, MockSanctions} from "./Mocks.sol";
-import {EscrowGuard} from "../../src/peripheral/EscrowGuard.sol";
+import {EscrowGuard} from "../../src/peripheral/capability/EscrowGuard.sol";
 import {IEVCSubset} from "../../src/peripheral/interfaces/IEVCSubset.sol";
 import {ISanctionsList} from "../../src/peripheral/interfaces/ISanctionsList.sol";
 import {EVKOps} from "../../src/peripheral/interfaces/IEVaultHook.sol";

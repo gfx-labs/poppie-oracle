@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
-import {IPoppieEulerOracle} from "../interfaces/IPoppieEulerOracle.sol";
+import {IPoppieEulerOracle} from "../../interfaces/IPoppieEulerOracle.sol";
 
-/// @title KeeperForwarder (P4)
+/// @title KeeperForwarder (P4), hardening tier
 /// @notice Holds the oracle `keeper` slot. Several keeper keys push independently; keeper-driven
 ///         pauses share a global budget of `n` assets per fixed window (A12).
+/// @dev Hardening tier: an honest keeper on correct off-chain code needs none of this. It bounds a
+///      stolen keeper key (pause budget, guardian revocation). A keeper Safe with push-only Zodiac Roles
+///      covers the same risk with stock contracts (D14).
 contract KeeperForwarder {
     IPoppieEulerOracle public immutable oracle;
 

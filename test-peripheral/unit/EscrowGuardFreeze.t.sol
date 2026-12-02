@@ -2,8 +2,10 @@
 pragma solidity 0.8.24;
 
 import {P2Base} from "../lib/P2Base.sol";
-import {EscrowGuard} from "../../src/peripheral/EscrowGuard.sol";
+import {EscrowGuard} from "../../src/peripheral/capability/EscrowGuard.sol";
 import {EVKOps} from "../../src/peripheral/interfaces/IEVaultHook.sol";
+import {EscrowFreeze} from "../../src/peripheral/capability/escrow/EscrowFreeze.sol";
+import {EscrowGuardStorage} from "../../src/peripheral/capability/escrow/EscrowGuardStorage.sol";
 
 contract EscrowGuardFreezeTest is P2Base {
     address internal liq = makeAddr("liq");
@@ -17,7 +19,7 @@ contract EscrowGuardFreezeTest is P2Base {
     }
 
     function _frozenErr(address a) internal pure returns (bytes memory) {
-        return abi.encodeWithSelector(EscrowGuard.Frozen.selector, a);
+        return abi.encodeWithSelector(EscrowFreeze.Frozen.selector, a);
     }
 
     function test_frozen_blocksExitsAndTransfers() public {
@@ -77,10 +79,10 @@ contract EscrowGuardFreezeTest is P2Base {
 
     function test_freeze_addOnly_ownerUnfreezes() public {
         vm.prank(denylister);
-        vm.expectRevert(EscrowGuard.Unauthorized.selector);
+        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
         g.unfreeze(user);
         vm.prank(guardian);
-        vm.expectRevert(EscrowGuard.Unauthorized.selector);
+        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
         g.freeze(_arr(friend));
         vm.prank(ops);
         g.unfreeze(user);

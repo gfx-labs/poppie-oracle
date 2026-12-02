@@ -9,7 +9,7 @@ import {PoppieEulerOracle} from "../../src/PoppieEulerOracle.sol";
 import {PoppieEulerAdapter} from "../../src/PoppieEulerAdapter.sol";
 import {MockERC20} from "../../test/mocks/MockERC20.sol";
 import {MockFactory, MockVault} from "../lib/Mocks.sol";
-import {RouterGovernor} from "../../src/peripheral/RouterGovernor.sol";
+import {RouterGovernor} from "../../src/peripheral/hardening/RouterGovernor.sol";
 import {IEulerRouterSubset} from "../../src/peripheral/interfaces/IEulerRouterSubset.sol";
 import {IAdapterSubset} from "../../src/peripheral/interfaces/IAdapterSubset.sol";
 import {IFactorySubset} from "../../src/peripheral/interfaces/IFactoryAndAssetSubset.sol";

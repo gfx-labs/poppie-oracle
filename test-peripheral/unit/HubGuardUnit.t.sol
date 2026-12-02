@@ -3,8 +3,13 @@ pragma solidity 0.8.24;
 
 import {P1Base} from "../lib/P1Base.sol";
 import {MockVault} from "../lib/Mocks.sol";
-import {HubGuard} from "../../src/peripheral/HubGuard.sol";
+import {HubGuard} from "../../src/peripheral/capability/HubGuard.sol";
 import {EVKOps} from "../../src/peripheral/interfaces/IEVaultHook.sol";
+import {HubBorrowLimit} from "../../src/peripheral/capability/hub/HubBorrowLimit.sol";
+import {HubGuardStorage} from "../../src/peripheral/capability/hub/HubGuardStorage.sol";
+import {HubGuardianPause} from "../../src/peripheral/capability/hub/HubGuardianPause.sol";
+import {HubOriginationFee} from "../../src/peripheral/capability/hub/HubOriginationFee.sol";
+import {HubScreening} from "../../src/peripheral/capability/hub/HubScreening.sol";
 
 contract HubGuardUnitTest is P1Base {
     function test_isHookTarget() public view {
@@ -22,11 +27,11 @@ contract HubGuardUnitTest is P1Base {
 
     // ── fees ──
     function test_feeShort_reverts() public {
-        _batchReverts(user, _borrowCalls(user, 100e6, _fee(100e6) - 1), abi.encodePacked(HubGuard.FeeShort.selector));
+        _batchReverts(user, _borrowCalls(user, 100e6, _fee(100e6) - 1), abi.encodePacked(HubOriginationFee.FeeShort.selector));
     }
 
     function test_directBorrow_withFeeSet_reverts() public {
-        _batchReverts(user, _borrowCalls(user, 100e6, 0), abi.encodePacked(HubGuard.FeeShort.selector));
+        _batchReverts(user, _borrowCalls(user, 100e6, 0), abi.encodePacked(HubOriginationFee.FeeShort.selector));
     }
 
     function test_feeRoundsUp() public {
@@ -36,7 +41,7 @@ contract HubGuardUnitTest is P1Base {
         assertEq(_fee(201), 2);
         _batch(user, 1, 1);
         _batch(user, 200, 1);
-        _batchReverts(user, _borrowCalls(user, 201, 1), abi.encodePacked(HubGuard.FeeShort.selector));
+        _batchReverts(user, _borrowCalls(user, 201, 1), abi.encodePacked(HubOriginationFee.FeeShort.selector));
         _batch(user, 201, 2);
     }
 
@@ -56,25 +61,25 @@ contract HubGuardUnitTest is P1Base {
 
     function test_setHub_feeAboveMax_reverts() public {
         vm.prank(ops);
-        vm.expectRevert(HubGuard.InvalidConfig.selector);
+        vm.expectRevert(HubGuardStorage.InvalidConfig.selector);
         g.setHub(address(hub), LIMIT, WINDOW, 101, feeRcv, 1);
         vm.prank(ops);
-        vm.expectRevert(HubGuard.InvalidConfig.selector);
+        vm.expectRevert(HubGuardStorage.InvalidConfig.selector);
         g.setHub(address(hub), LIMIT, WINDOW, 10, address(0), 1);
         vm.prank(ops);
-        vm.expectRevert(HubGuard.InvalidConfig.selector);
+        vm.expectRevert(HubGuardStorage.InvalidConfig.selector);
         g.setHub(address(hub), LIMIT, WINDOW, 10, feeRcv, 2);
     }
 
     /// @dev A zero window would reset the count every batch, turning the hourly limit into a per-batch one.
     function test_setHub_zeroWindow_reverts() public {
         vm.prank(ops);
-        vm.expectRevert(HubGuard.InvalidConfig.selector);
+        vm.expectRevert(HubGuardStorage.InvalidConfig.selector);
         g.setHub(address(hub), LIMIT, 0, 0, address(0), 1);
     }
 
     function test_onlyOwnerSetsHub() public {
-        vm.expectRevert(HubGuard.Unauthorized.selector);
+        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
         g.setHub(address(hub), LIMIT, WINDOW, 0, address(0), 1);
     }
 
@@ -89,7 +94,7 @@ contract HubGuardUnitTest is P1Base {
         hub.flashLoan(1e6, "");
         vm.prank(ops);
         g.setHub(address(hub), LIMIT, WINDOW, FEE, feeRcv, 0);
-        vm.expectRevert(HubGuard.FlashDisabled.selector);
+        vm.expectRevert(HubGuardianPause.FlashDisabled.selector);
         hub.flashLoan(1e6, "");
     }
 
@@ -98,20 +103,20 @@ contract HubGuardUnitTest is P1Base {
         uint256 x = 995e6; // + fee 4.975e6 = 999.975e6
         _batch(user, x, _fee(x));
         _batch(user, 20e3, _fee(20e3)); // 999.995100e6 total
-        _batchReverts(user, _borrowCalls(user, 5e3, _fee(5e3)), abi.encodePacked(HubGuard.LimitExceeded.selector));
+        _batchReverts(user, _borrowCalls(user, 5e3, _fee(5e3)), abi.encodePacked(HubBorrowLimit.LimitExceeded.selector));
         _batch(user, 4e3, _fee(4e3)); // exactly at the limit is fine
         (,,,,,,,, uint256 used) = g.cfg(address(hub));
         assertEq(used, LIMIT - 880);
     }
 
     function test_limit_overInOneBatch_reverts() public {
-        _batchReverts(user, _borrowCalls(user, LIMIT, _fee(LIMIT)), abi.encodePacked(HubGuard.LimitExceeded.selector));
+        _batchReverts(user, _borrowCalls(user, LIMIT, _fee(LIMIT)), abi.encodePacked(HubBorrowLimit.LimitExceeded.selector));
     }
 
     function test_limit_windowRoll() public {
         _batch(user, 900e6, _fee(900e6));
         vm.warp(block.timestamp + WINDOW - 1);
-        _batchReverts(user, _borrowCalls(user, 100e6, _fee(100e6)), abi.encodePacked(HubGuard.LimitExceeded.selector));
+        _batchReverts(user, _borrowCalls(user, 100e6, _fee(100e6)), abi.encodePacked(HubBorrowLimit.LimitExceeded.selector));
         vm.warp(block.timestamp + 1);
         _batch(user, 900e6, _fee(900e6));
         (,,,,, uint40 ws,,,) = g.cfg(address(hub));
@@ -123,7 +128,7 @@ contract HubGuardUnitTest is P1Base {
         g.setHub(address(hub), LIMIT, WINDOW, 0, address(0), 1);
         vm.prank(user);
         hub.batch(_calls(_b(1_500e6, user), abi.encodeCall(MockVault.repay, (600e6, user)))); // net 900 <= 1000
-        _batchReverts(user, _calls(_b(200e6, user)), abi.encodePacked(HubGuard.LimitExceeded.selector));
+        _batchReverts(user, _calls(_b(200e6, user)), abi.encodePacked(HubBorrowLimit.LimitExceeded.selector));
     }
 
     function test_limit_ignoresInterestAndLiquidation() public {
@@ -178,18 +183,18 @@ contract HubGuardUnitTest is P1Base {
         MockVault other = new MockVault(address(0));
         other.setHookConfig(address(g), HUB_OPS);
         vm.startPrank(user);
-        vm.expectRevert(HubGuard.NotHub.selector);
+        vm.expectRevert(HubGuardStorage.NotHub.selector);
         other.borrow(1, user);
-        vm.expectRevert(HubGuard.NotHub.selector);
+        vm.expectRevert(HubGuardStorage.NotHub.selector);
         other.deposit(1, user);
-        vm.expectRevert(HubGuard.NotHub.selector);
+        vm.expectRevert(HubGuardStorage.NotHub.selector);
         other.flashLoan(1, "");
         vm.stopPrank();
     }
 
     function test_directCallWithoutCaller_reverts() public {
         vm.prank(address(hub));
-        vm.expectRevert(HubGuard.NotHub.selector);
+        vm.expectRevert(HubGuardStorage.NotHub.selector);
         (bool ok,) = address(g).call(abi.encodeWithSignature("deposit(uint256,address)", 1, user));
         ok;
     }
@@ -199,9 +204,9 @@ contract HubGuardUnitTest is P1Base {
         vm.prank(guardian);
         g.pause(address(hub), 1 hours);
         vm.startPrank(user);
-        vm.expectRevert(HubGuard.Paused.selector);
+        vm.expectRevert(HubGuardianPause.Paused.selector);
         hub.borrow(1e6, user);
-        vm.expectRevert(HubGuard.Paused.selector);
+        vm.expectRevert(HubGuardianPause.Paused.selector);
         hub.flashLoan(1, "");
         hub.deposit(1e6, user);
         vm.stopPrank();
@@ -215,10 +220,10 @@ contract HubGuardUnitTest is P1Base {
         g.pause(address(hub), 1 hours);
         (,,,, uint40 until,,,,) = g.cfg(address(hub));
         assertEq(until, block.timestamp + 2 hours);
-        vm.expectRevert(HubGuard.InvalidConfig.selector);
+        vm.expectRevert(HubGuardStorage.InvalidConfig.selector);
         g.pause(address(hub), 7 days + 1);
         vm.stopPrank();
-        vm.expectRevert(HubGuard.Unauthorized.selector);
+        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
         g.pause(address(hub), 1);
     }
 
@@ -226,7 +231,7 @@ contract HubGuardUnitTest is P1Base {
         vm.prank(guardian);
         g.pause(address(hub), 1 hours);
         vm.prank(guardian);
-        vm.expectRevert(HubGuard.Unauthorized.selector);
+        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
         g.unpause(address(hub));
         vm.prank(ops);
         g.unpause(address(hub));
@@ -238,7 +243,7 @@ contract HubGuardUnitTest is P1Base {
         vm.prank(denylister);
         g.deny(_arr(user));
         vm.prank(user);
-        vm.expectRevert(abi.encodeWithSelector(HubGuard.Blocked.selector, user));
+        vm.expectRevert(abi.encodeWithSelector(HubScreening.Blocked.selector, user));
         hub.borrow(1e6, user);
     }
 
@@ -246,7 +251,7 @@ contract HubGuardUnitTest is P1Base {
         address bad = makeAddr("bad");
         sanc.set(bad, true);
         vm.prank(user);
-        vm.expectRevert(abi.encodeWithSelector(HubGuard.Blocked.selector, bad));
+        vm.expectRevert(abi.encodeWithSelector(HubScreening.Blocked.selector, bad));
         hub.borrow(1e6, bad);
     }
 
@@ -255,21 +260,21 @@ contract HubGuardUnitTest is P1Base {
         evc.setOwner(sub, user);
         sanc.set(user, true);
         vm.prank(sub);
-        vm.expectRevert(abi.encodeWithSelector(HubGuard.Blocked.selector, user));
+        vm.expectRevert(abi.encodeWithSelector(HubScreening.Blocked.selector, user));
         hub.borrow(1e6, sub == user ? user : makeAddr("rcv"));
     }
 
     function test_unregisteredOwner_screensAccount() public {
         sanc.set(user, true); // evc owner is 0 for user
         vm.prank(user);
-        vm.expectRevert(abi.encodeWithSelector(HubGuard.Blocked.selector, user));
+        vm.expectRevert(abi.encodeWithSelector(HubScreening.Blocked.selector, user));
         hub.borrow(1e6, makeAddr("rcv"));
     }
 
     function test_depositMintSkim_screened() public {
         address bad = makeAddr("bad");
         sanc.set(bad, true);
-        bytes memory err = abi.encodeWithSelector(HubGuard.Blocked.selector, bad);
+        bytes memory err = abi.encodeWithSelector(HubScreening.Blocked.selector, bad);
         vm.startPrank(user);
         vm.expectRevert(err);
         hub.deposit(1, bad);
@@ -289,7 +294,7 @@ contract HubGuardUnitTest is P1Base {
         g.deny(_arr(user));
         assertTrue(g.isBlocked(user));
         vm.prank(denylister);
-        vm.expectRevert(HubGuard.Unauthorized.selector);
+        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
         g.removeDenied(user);
         vm.prank(ops);
         g.removeDenied(user);
@@ -343,7 +348,7 @@ contract HubGuardUnitTest is P1Base {
         assertEq(g.denylister(), address(2));
         assertEq(g.owner(), address(3));
         vm.prank(ops);
-        vm.expectRevert(HubGuard.Unauthorized.selector);
+        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
         g.setGuardian(ops);
     }
 }

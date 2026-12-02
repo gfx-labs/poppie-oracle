@@ -4,7 +4,7 @@ pragma solidity 0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {PoppieEulerOracle} from "../../src/PoppieEulerOracle.sol";
 import {IPoppieEulerOracle} from "../../src/interfaces/IPoppieEulerOracle.sol";
-import {OracleAdminGuard} from "../../src/peripheral/OracleAdminGuard.sol";
+import {OracleAdminGuard} from "../../src/peripheral/hardening/OracleAdminGuard.sol";
 
 /// @dev Real oracle with OracleAdminGuard installed as admin. Assets A, B seeded at 100e18; C configured, unseeded.
 abstract contract P3Base is Test {

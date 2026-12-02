@@ -5,7 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {P3Base} from "../lib/P3Base.sol";
 import {PoppieEulerOracle} from "../../src/PoppieEulerOracle.sol";
 import {IPoppieEulerOracle} from "../../src/interfaces/IPoppieEulerOracle.sol";
-import {KeeperForwarder} from "../../src/peripheral/KeeperForwarder.sol";
+import {KeeperForwarder} from "../../src/peripheral/hardening/KeeperForwarder.sol";
 
 abstract contract P4Base is Test {
     PoppieEulerOracle internal oracle;

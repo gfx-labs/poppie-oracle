@@ -5,7 +5,9 @@ import {Test} from "forge-std/Test.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {P2Base} from "../lib/P2Base.sol";
 import {MockVault, MockEVC, MockSanctions} from "../lib/Mocks.sol";
-import {EscrowGuard} from "../../src/peripheral/EscrowGuard.sol";
+import {EscrowGuard} from "../../src/peripheral/capability/EscrowGuard.sol";
+import {EscrowGuardStorage} from "../../src/peripheral/capability/escrow/EscrowGuardStorage.sol";
+import {EscrowWindows} from "../../src/peripheral/capability/escrow/EscrowWindows.sol";
 
 contract P2Handler is Test {
     EscrowGuard internal g;
@@ -146,7 +148,7 @@ contract EscrowGuardInvariantTest is P2Base {
         for (uint256 i; i < h.daysLength(); ++i) {
             uint256 day = h.days_(i);
             for (uint256 k; k < 2; ++k) {
-                EscrowGuard.Window[] memory w = g.windowsOf(h.groupAt(k), day);
+                EscrowGuardStorage.Window[] memory w = g.windowsOf(h.groupAt(k), day);
                 assertLe(w.length, MAX_PER_DAY);
                 for (uint256 j; j < w.length; ++j) {
                     assertLe(w[j].end - w[j].start, MAX_LEN);
@@ -183,7 +185,7 @@ contract EscrowGuardInvariantTest is P2Base {
         // A24 (accepted): the liquidator cannot redeem the seized shares inside the window
         evc.setControlCollateral(false);
         vm.prank(liq);
-        vm.expectRevert(EscrowGuard.InWindow.selector);
+        vm.expectRevert(EscrowWindows.InWindow.selector);
         e1.redeem(10, liq, liq);
     }
 

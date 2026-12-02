@@ -3,9 +3,13 @@ pragma solidity 0.8.24;
 
 import {P2Base} from "../lib/P2Base.sol";
 import {MockVault} from "../lib/Mocks.sol";
-import {EscrowGuard} from "../../src/peripheral/EscrowGuard.sol";
+import {EscrowGuard} from "../../src/peripheral/capability/EscrowGuard.sol";
 import {IEVCSubset as IEVC} from "../../src/peripheral/interfaces/IEVCSubset.sol";
 import {ISanctionsList as ISanc} from "../../src/peripheral/interfaces/ISanctionsList.sol";
+import {EscrowDepositPause} from "../../src/peripheral/capability/escrow/EscrowDepositPause.sol";
+import {EscrowGuardStorage} from "../../src/peripheral/capability/escrow/EscrowGuardStorage.sol";
+import {EscrowScreening} from "../../src/peripheral/capability/escrow/EscrowScreening.sol";
+import {EscrowWindows} from "../../src/peripheral/capability/escrow/EscrowWindows.sol";
 
 contract EscrowGuardUnitTest is P2Base {
     function test_isHookTarget() public view {
@@ -21,20 +25,20 @@ contract EscrowGuardUnitTest is P2Base {
         e1.deposit(1, user);
         vm.warp(s);
         vm.startPrank(user);
-        vm.expectRevert(EscrowGuard.InWindow.selector);
+        vm.expectRevert(EscrowWindows.InWindow.selector);
         e1.deposit(1, user);
-        vm.expectRevert(EscrowGuard.InWindow.selector);
+        vm.expectRevert(EscrowWindows.InWindow.selector);
         e1.withdraw(1, user, user);
-        vm.expectRevert(EscrowGuard.InWindow.selector);
+        vm.expectRevert(EscrowWindows.InWindow.selector);
         e1.redeem(1, user, user);
-        vm.expectRevert(EscrowGuard.InWindow.selector);
+        vm.expectRevert(EscrowWindows.InWindow.selector);
         e1.mint(1, user);
-        vm.expectRevert(EscrowGuard.InWindow.selector);
+        vm.expectRevert(EscrowWindows.InWindow.selector);
         e1.skim(1, user);
         vm.stopPrank();
         vm.warp(s + 1 hours - 1);
         vm.prank(user);
-        vm.expectRevert(EscrowGuard.InWindow.selector);
+        vm.expectRevert(EscrowWindows.InWindow.selector);
         e1.withdraw(1, user, user);
         vm.warp(s + 1 hours);
         vm.startPrank(user);
@@ -48,7 +52,7 @@ contract EscrowGuardUnitTest is P2Base {
         _addWindow(G, s, s + 1 hours);
         vm.warp(s);
         vm.startPrank(user);
-        vm.expectRevert(EscrowGuard.InWindow.selector);
+        vm.expectRevert(EscrowWindows.InWindow.selector);
         e2.deposit(1, user); // same group
         e3.deposit(1, user); // other group unaffected
         e3.withdraw(1, user, user);
@@ -59,14 +63,14 @@ contract EscrowGuardUnitTest is P2Base {
     function test_addWindow_bounds() public {
         uint256 s = DAY0 + 12 hours;
         vm.startPrank(scheduler);
-        vm.expectRevert(EscrowGuard.InvalidWindow.selector);
+        vm.expectRevert(EscrowWindows.InvalidWindow.selector);
         g.addWindow(G, _u40(block.timestamp - 1), _u40(block.timestamp + 1)); // in the past
-        vm.expectRevert(EscrowGuard.InvalidWindow.selector);
+        vm.expectRevert(EscrowWindows.InvalidWindow.selector);
         g.addWindow(G, _u40(s), _u40(s)); // empty
-        vm.expectRevert(EscrowGuard.InvalidWindow.selector);
+        vm.expectRevert(EscrowWindows.InvalidWindow.selector);
         g.addWindow(G, _u40(s), _u40(s + MAX_LEN + 1)); // too long
         g.addWindow(G, _u40(s), _u40(s + MAX_LEN)); // exactly max
-        vm.expectRevert(EscrowGuard.InvalidWindow.selector);
+        vm.expectRevert(EscrowWindows.InvalidWindow.selector);
         g.addWindow(address(0), _u40(s), _u40(s + 1));
         vm.stopPrank();
     }
@@ -79,7 +83,7 @@ contract EscrowGuardUnitTest is P2Base {
     function test_addWindow_midnight() public {
         uint256 midnight = DAY0 + 1 days;
         vm.startPrank(scheduler);
-        vm.expectRevert(EscrowGuard.InvalidWindow.selector);
+        vm.expectRevert(EscrowWindows.InvalidWindow.selector);
         g.addWindow(G, _u40(midnight - 1 hours), _u40(midnight + 1)); // crosses
         g.addWindow(G, _u40(midnight - 1 hours), _u40(midnight)); // ends exactly at midnight
         g.addWindow(G, _u40(midnight), _u40(midnight + 1 hours)); // starts at midnight: next day
@@ -98,14 +102,14 @@ contract EscrowGuardUnitTest is P2Base {
         uint256 s = DAY0 + 12 hours;
         for (uint256 i; i < MAX_PER_DAY; ++i) _addWindow(G, s + i * 1 hours, s + i * 1 hours + 10 minutes);
         vm.prank(scheduler);
-        vm.expectRevert(EscrowGuard.TooManyWindows.selector);
+        vm.expectRevert(EscrowWindows.TooManyWindows.selector);
         g.addWindow(G, _u40(s + 5 hours), _u40(s + 6 hours));
         _addWindow(H, s, s + 1 hours); // other group has its own budget
         _addWindow(G, s + 1 days, s + 1 days + 1 hours); // next day has its own budget
     }
 
     function test_addWindow_onlyScheduler() public {
-        vm.expectRevert(EscrowGuard.Unauthorized.selector);
+        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
         g.addWindow(G, _u40(block.timestamp + 1), _u40(block.timestamp + 2));
     }
 
@@ -113,7 +117,7 @@ contract EscrowGuardUnitTest is P2Base {
         uint256 s = DAY0 + 12 hours;
         _addWindow(G, s, s + 1 hours);
         vm.prank(scheduler);
-        vm.expectRevert(EscrowGuard.Unauthorized.selector);
+        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
         g.clearWindows(G, DAY0 / 1 days);
         vm.prank(ops);
         g.clearWindows(G, DAY0 / 1 days);
@@ -126,11 +130,11 @@ contract EscrowGuardUnitTest is P2Base {
         vm.prank(guardian);
         g.pauseDeposits(address(e1), 1 hours);
         vm.startPrank(user);
-        vm.expectRevert(EscrowGuard.Paused.selector);
+        vm.expectRevert(EscrowDepositPause.Paused.selector);
         e1.deposit(1, user);
-        vm.expectRevert(EscrowGuard.Paused.selector);
+        vm.expectRevert(EscrowDepositPause.Paused.selector);
         e1.mint(1, user);
-        vm.expectRevert(EscrowGuard.Paused.selector);
+        vm.expectRevert(EscrowDepositPause.Paused.selector);
         e1.skim(1, user);
         e1.withdraw(1, user, user);
         e2.deposit(1, user); // per escrow
@@ -145,9 +149,9 @@ contract EscrowGuardUnitTest is P2Base {
         g.pauseDeposits(address(e1), 2 hours);
         g.pauseDeposits(address(e1), 1 hours);
         assertEq(g.pausedUntil(address(e1)), block.timestamp + 2 hours);
-        vm.expectRevert(EscrowGuard.InvalidConfig.selector);
+        vm.expectRevert(EscrowGuardStorage.InvalidConfig.selector);
         g.pauseDeposits(address(e1), 7 days + 1);
-        vm.expectRevert(EscrowGuard.Unauthorized.selector);
+        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
         g.unpause(address(e1));
         vm.stopPrank();
         vm.prank(ops);
@@ -159,7 +163,7 @@ contract EscrowGuardUnitTest is P2Base {
     function test_screening_ownerAndReceiver() public {
         address bad = makeAddr("bad");
         sanc.set(bad, true);
-        bytes memory err = abi.encodeWithSelector(EscrowGuard.Blocked.selector, bad);
+        bytes memory err = abi.encodeWithSelector(EscrowScreening.Blocked.selector, bad);
         vm.prank(user);
         vm.expectRevert(err);
         e1.deposit(1, bad);
@@ -177,12 +181,12 @@ contract EscrowGuardUnitTest is P2Base {
         vm.prank(denylister);
         g.deny(_arr(user));
         vm.prank(user);
-        vm.expectRevert(abi.encodeWithSelector(EscrowGuard.Blocked.selector, user));
+        vm.expectRevert(abi.encodeWithSelector(EscrowScreening.Blocked.selector, user));
         e1.deposit(1, user);
         vm.prank(user);
         e1.withdraw(1, user, user); // exits are not screened
         vm.prank(denylister);
-        vm.expectRevert(EscrowGuard.Unauthorized.selector);
+        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
         g.removeDenied(user);
         vm.prank(ops);
         g.removeDenied(user);
@@ -194,7 +198,7 @@ contract EscrowGuardUnitTest is P2Base {
         MockVault e4 = new MockVault(address(0));
         e4.setHookConfig(address(g), ESCROW_OPS);
         vm.startPrank(user);
-        vm.expectRevert(EscrowGuard.NotEscrow.selector);
+        vm.expectRevert(EscrowGuardStorage.NotEscrow.selector);
         e4.deposit(1, user);
         vm.stopPrank();
         vm.prank(ops);
@@ -202,7 +206,7 @@ contract EscrowGuardUnitTest is P2Base {
         _addWindow(G, block.timestamp, block.timestamp + 1 hours);
         vm.startPrank(user);
         e1.withdraw(1, user, user);
-        vm.expectRevert(EscrowGuard.NotEscrow.selector);
+        vm.expectRevert(EscrowGuardStorage.NotEscrow.selector);
         e1.deposit(1, user);
         vm.stopPrank();
     }
@@ -214,14 +218,14 @@ contract EscrowGuardUnitTest is P2Base {
         vm.prank(ops);
         g.setEscrow(address(e1), H);
         vm.prank(user);
-        vm.expectRevert(EscrowGuard.InWindow.selector);
+        vm.expectRevert(EscrowWindows.InWindow.selector);
         e1.deposit(1, user);
     }
 
     function test_constructorBounds() public {
-        vm.expectRevert(EscrowGuard.InvalidConfig.selector);
+        vm.expectRevert(EscrowGuardStorage.InvalidConfig.selector);
         new EscrowGuard(evc_(), sanc_(), 1 days + 1, 3, 1, ops, guardian, scheduler, denylister);
-        vm.expectRevert(EscrowGuard.InvalidConfig.selector);
+        vm.expectRevert(EscrowGuardStorage.InvalidConfig.selector);
         new EscrowGuard(evc_(), sanc_(), 1 hours, 0, 1, ops, guardian, scheduler, denylister);
     }
 
