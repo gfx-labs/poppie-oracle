@@ -45,7 +45,8 @@ contract DeployPeripheralArb is Script {
     uint32 internal constant ESCROW_OPS = 63;
     address internal constant ESCROW_GROUP = address(1);
 
-    // test parameters (placeholders; real values: POP-33)
+    // test parameters (placeholders; real values: POP-33). Instance B (2026-11-26) was deployed from f1445d5,
+    // before P1/P2 moved to Euler conventions (role-based access, factory-checked isHookTarget).
     uint256 internal constant MAX_FEE_BPS = 100;
     uint16 internal constant FEE_BPS = 50;
     uint128 internal constant LIMIT = 3e6; // 3 USDC per window
@@ -138,8 +139,19 @@ contract DeployPeripheralArb is Script {
     function _guards() internal {
         IEVCSubset evc = IEVCSubset(ArbAddresses.EVC);
         ISanctionsList s = ISanctionsList(ArbAddresses.CHAINALYSIS);
-        d.p1 = address(new HubGuard(evc, s, MAX_FEE_BPS, MAX_PAUSE, w, w, w));
-        d.p2 = address(new EscrowGuard(evc, s, MAX_WINDOW_LEN, MAX_WINDOWS_PER_DAY, MAX_PAUSE, w, w, w, w));
+        d.p1 = address(
+            new HubGuard(address(evc), ArbAddresses.EVAULT_FACTORY, address(s), MAX_FEE_BPS, MAX_PAUSE, w)
+        );
+        d.p2 = address(
+            new EscrowGuard(
+                address(evc), ArbAddresses.EVAULT_FACTORY, address(s), MAX_WINDOW_LEN, MAX_WINDOWS_PER_DAY, MAX_PAUSE, w
+            )
+        );
+        HubGuard(d.p1).grantRole(HubGuard(d.p1).GUARDIAN_ROLE(), w);
+        HubGuard(d.p1).grantRole(HubGuard(d.p1).DENYLISTER_ROLE(), w);
+        EscrowGuard(d.p2).grantRole(EscrowGuard(d.p2).GUARDIAN_ROLE(), w);
+        EscrowGuard(d.p2).grantRole(EscrowGuard(d.p2).SCHEDULER_ROLE(), w);
+        EscrowGuard(d.p2).grantRole(EscrowGuard(d.p2).DENYLISTER_ROLE(), w);
         d.p3 = address(new OracleAdminGuard(IPoppieEulerOracle(d.oracle), BAND_BPS, DELAY, LONG_DELAY, w, w, w, w));
         d.p4 = address(new KeeperForwarder(IPoppieEulerOracle(d.oracle), w, w, KEEPER_PAUSES, KEEPER_PAUSE_WINDOW));
         d.p5 = address(

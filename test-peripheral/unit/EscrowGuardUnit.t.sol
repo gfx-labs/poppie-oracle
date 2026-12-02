@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
+import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
 import {P2Base} from "../lib/P2Base.sol";
 import {MockVault} from "../lib/Mocks.sol";
 import {EscrowGuard} from "../../src/peripheral/capability/EscrowGuard.sol";
@@ -12,8 +13,12 @@ import {EscrowScreening} from "../../src/peripheral/capability/escrow/EscrowScre
 import {EscrowWindows} from "../../src/peripheral/capability/escrow/EscrowWindows.sol";
 
 contract EscrowGuardUnitTest is P2Base {
-    function test_isHookTarget() public view {
-        assertEq(g.isHookTarget(), EscrowGuard.isHookTarget.selector);
+    /// @dev Euler `BaseHookTarget`: the magic value only for vaults from the recognized factory.
+    function test_isHookTarget() public {
+        vm.prank(address(e1));
+        assertEq(g.isHookTarget(), bytes4(keccak256("isHookTarget()")));
+        vm.prank(user);
+        assertEq(g.isHookTarget(), bytes4(0));
     }
 
     // ── windows: boundaries ──
@@ -109,7 +114,7 @@ contract EscrowGuardUnitTest is P2Base {
     }
 
     function test_addWindow_onlyScheduler() public {
-        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.addWindow(G, _u40(block.timestamp + 1), _u40(block.timestamp + 2));
     }
 
@@ -117,7 +122,7 @@ contract EscrowGuardUnitTest is P2Base {
         uint256 s = DAY0 + 12 hours;
         _addWindow(G, s, s + 1 hours);
         vm.prank(scheduler);
-        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.clearWindows(G, DAY0 / 1 days);
         vm.prank(ops);
         g.clearWindows(G, DAY0 / 1 days);
@@ -151,7 +156,7 @@ contract EscrowGuardUnitTest is P2Base {
         assertEq(g.pausedUntil(address(e1)), block.timestamp + 2 hours);
         vm.expectRevert(EscrowGuardStorage.InvalidConfig.selector);
         g.pauseDeposits(address(e1), 7 days + 1);
-        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.unpause(address(e1));
         vm.stopPrank();
         vm.prank(ops);
@@ -186,7 +191,7 @@ contract EscrowGuardUnitTest is P2Base {
         vm.prank(user);
         e1.withdraw(1, user, user); // exits are not screened
         vm.prank(denylister);
-        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.removeDenied(user);
         vm.prank(ops);
         g.removeDenied(user);
@@ -224,22 +229,26 @@ contract EscrowGuardUnitTest is P2Base {
 
     function test_constructorBounds() public {
         vm.expectRevert(EscrowGuardStorage.InvalidConfig.selector);
-        new EscrowGuard(evc_(), sanc_(), 1 days + 1, 3, 1, ops, guardian, scheduler, denylister);
+        new EscrowGuard(address(evc), address(factory), address(sanc), 1 days + 1, 3, 1, ops);
         vm.expectRevert(EscrowGuardStorage.InvalidConfig.selector);
-        new EscrowGuard(evc_(), sanc_(), 1 hours, 0, 1, ops, guardian, scheduler, denylister);
+        new EscrowGuard(address(evc), address(factory), address(sanc), 1 hours, 0, 1, ops);
     }
 
     function test_roles() public {
-        vm.startPrank(ops);
-        g.setGuardian(address(1));
-        g.setScheduler(address(2));
-        g.setDenylister(address(3));
-        g.setOwner(address(4));
-        vm.stopPrank();
-        assertEq(g.guardian(), address(1));
-        assertEq(g.scheduler(), address(2));
-        assertEq(g.denylister(), address(3));
-        assertEq(g.owner(), address(4));
+        assertTrue(g.hasRole(g.DEFAULT_ADMIN_ROLE(), ops));
+        assertTrue(g.hasRole(g.GUARDIAN_ROLE(), guardian));
+        assertTrue(g.hasRole(g.SCHEDULER_ROLE(), scheduler));
+        assertTrue(g.hasRole(g.DENYLISTER_ROLE(), denylister));
+        bytes32 guardianRole = g.GUARDIAN_ROLE();
+        vm.prank(ops);
+        g.revokeRole(guardianRole, guardian);
+        assertFalse(g.hasRole(guardianRole, guardian));
+        vm.prank(guardian);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
+        g.pauseDeposits(address(e1), 1 hours);
+        vm.prank(scheduler);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
+        g.grantRole(guardianRole, scheduler);
     }
 
     function test_hookRemoved_plainBehaviour() public {
@@ -251,11 +260,4 @@ contract EscrowGuardUnitTest is P2Base {
         vm.stopPrank();
     }
 
-    function evc_() internal view returns (IEVC) {
-        return IEVC(address(evc));
-    }
-
-    function sanc_() internal view returns (ISanc) {
-        return ISanc(address(sanc));
-    }
 }

@@ -1,12 +1,15 @@
-// SPDX-License-Identifier: MIT
-pragma solidity 0.8.24;
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+pragma solidity ^0.8.0;
 
 import {HubGuardStorage} from "./HubGuardStorage.sol";
 
 /// @title HubGuardianPause
+/// @custom:security-contact security@euler.xyz
+/// @author GFX Labs (Poppie)
 /// @notice Renewable, extend-only pause of a hub's borrows and flash loans, plus the flash-loan switch.
 ///         Not a capability on its own: Euler's `HookTargetGuardian` gives fixed-time pauses and the
-///         emergency key can cut caps (G2, G10). It lives here because EVK allows one hook target per
+///         governor's emergency role can cut caps. It lives here because EVK allows one hook target per
 ///         vault, so a hub that uses HubGuard cannot also use `HookTargetGuardian`.
 abstract contract HubGuardianPause is HubGuardStorage {
     error Paused();
@@ -16,7 +19,7 @@ abstract contract HubGuardianPause is HubGuardStorage {
     event HubUnpaused(address indexed hub);
 
     /// @notice Pause borrows and flash loans; can only extend an existing pause.
-    function pause(address hub, uint256 duration) external only(guardian) {
+    function pause(address hub, uint256 duration) external onlyRole(GUARDIAN_ROLE) {
         if (duration > maxPauseDuration) revert InvalidConfig();
         // forge-lint: disable-next-line(unsafe-typecast) duration <= type(uint32).max (constructor): fits uint40
         uint40 until = uint40(block.timestamp + duration);
@@ -27,7 +30,7 @@ abstract contract HubGuardianPause is HubGuardStorage {
         }
     }
 
-    function unpause(address hub) external only(owner) {
+    function unpause(address hub) external onlyRole(DEFAULT_ADMIN_ROLE) {
         cfg[hub].pausedUntil = 0;
         emit HubUnpaused(hub);
     }

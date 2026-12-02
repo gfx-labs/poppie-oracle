@@ -2,7 +2,7 @@
 pragma solidity 0.8.24;
 
 import {ForkUtil} from "../lib/ForkUtil.sol";
-import {MockVault} from "../lib/Mocks.sol";
+import {MockVault, MockFactory} from "../lib/Mocks.sol";
 import {EthereumVaultConnector} from "ethereum-vault-connector/EthereumVaultConnector.sol";
 import {HubGuard} from "../../src/peripheral/capability/HubGuard.sol";
 import {IEVCSubset} from "../../src/peripheral/interfaces/IEVCSubset.sol";
@@ -24,8 +24,10 @@ contract HubGuardSanctionsForkTest is ForkUtil {
     function setUp() public {
         if (!_forkArbitrum()) return;
         evc = new EthereumVaultConnector();
-        g = new HubGuard(IEVCSubset(address(evc)), CHAINALYSIS, 100, 7 days, address(this), address(this), address(this));
+        MockFactory factory = new MockFactory();
         hub = new MockVault(address(0));
+        factory.set(address(hub), true);
+        g = new HubGuard(address(evc), address(factory), address(CHAINALYSIS), 100, 7 days, address(this));
         hub.setHookConfig(address(g), EVKOps.OP_BORROW | EVKOps.OP_DEPOSIT | EVKOps.OP_VAULT_STATUS_CHECK);
         g.setHub(address(hub), type(uint128).max, 1 hours, 0, address(0), 0);
     }

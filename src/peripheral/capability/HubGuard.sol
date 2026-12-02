@@ -1,9 +1,8 @@
-// SPDX-License-Identifier: MIT
-pragma solidity 0.8.24;
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+pragma solidity ^0.8.0;
 
 import {IEVaultHook, EVKOps} from "../interfaces/IEVaultHook.sol";
-import {IEVCSubset} from "../interfaces/IEVCSubset.sol";
-import {ISanctionsList} from "../interfaces/ISanctionsList.sol";
 import {HubGuardStorage} from "./hub/HubGuardStorage.sol";
 import {HubBorrowLimit} from "./hub/HubBorrowLimit.sol";
 import {HubOriginationFee} from "./hub/HubOriginationFee.sol";
@@ -11,7 +10,9 @@ import {HubScreening} from "./hub/HubScreening.sol";
 import {HubGuardianPause} from "./hub/HubGuardianPause.sol";
 import {HubDebtCap} from "./hub/HubDebtCap.sol";
 
-/// @title HubGuard (P1), capability tier
+/// @title HubGuard
+/// @custom:security-contact security@euler.xyz
+/// @author GFX Labs (Poppie)
 /// @notice EVK hook target for hubs. Composes the hub modules:
 ///         - HubBorrowLimit (capability): borrow rate limit per window
 ///         - HubOriginationFee (capability): enforced origination fee
@@ -25,34 +26,33 @@ contract HubGuard is HubBorrowLimit, HubOriginationFee, HubScreening, HubGuardia
     error AllCash();
     error StatusCheckNotHooked();
 
-    event HubSet(address indexed hub, uint128 limit, uint32 window, uint16 feeBps, address feeReceiver, uint8 flashMode);
+    event HubSet(
+        address indexed hub, uint128 limit, uint32 window, uint16 feeBps, address feeReceiver, uint8 flashMode
+    );
 
+    /// @param evc_ The address of the EVC.
+    /// @param eVaultFactory_ The address of the EVault factory whose vaults may use this hook target.
+    /// @param sanctions_ The sanctions oracle (Chainalysis interface).
+    /// @param maxFeeBps_ Upper bound on any hub's origination fee (bps).
+    /// @param maxPauseDuration_ Upper bound on a single guardian pause (seconds).
+    /// @param admin The address to be granted the DEFAULT_ADMIN_ROLE. Grant GUARDIAN_ROLE and DENYLISTER_ROLE after.
     constructor(
-        IEVCSubset evc_,
-        ISanctionsList sanctions_,
+        address evc_,
+        address eVaultFactory_,
+        address sanctions_,
         uint256 maxFeeBps_,
         uint256 maxPauseDuration_,
-        address owner_,
-        address guardian_,
-        address denylister_
-    ) HubGuardStorage(evc_, sanctions_, maxFeeBps_, maxPauseDuration_, owner_) {
-        _setRole("owner", owner_);
-        _setRole("guardian", guardian_);
-        _setRole("denylister", denylister_);
-    }
+        address admin
+    ) HubGuardStorage(evc_, eVaultFactory_, sanctions_, maxFeeBps_, maxPauseDuration_, admin) {}
 
     // ── Hooks ───────────────────────────────────────────────────────────
-
-    function isHookTarget() external pure returns (bytes4) {
-        return this.isHookTarget.selector;
-    }
 
     function borrow(uint256 amount, address receiver) external {
         Cfg storage c = _active();
         if (amount == type(uint256).max) revert AllCash();
         (, uint32 ops) = IEVaultHook(msg.sender).hookConfig();
         if (ops & EVKOps.OP_VAULT_STATUS_CHECK == 0) revert StatusCheckNotHooked();
-        address account = _caller();
+        address account = _msgSender();
         _screen(_ownerOf(account));
         _screen(receiver);
         _trackAccount(account);
@@ -90,14 +90,14 @@ contract HubGuard is HubBorrowLimit, HubOriginationFee, HubScreening, HubGuardia
         emit BorrowsCounted(msg.sender, net, used);
     }
 
-    /// @dev A mis-set hook bit must never block an operation (Rule 1).
+    /// @dev A mis-set hook bit must never block an operation.
     fallback() external {}
 
-    // ── Owner (MS_OPS) ──────────────────────────────────────────────────
+    // ── Admin (DEFAULT_ADMIN_ROLE) ───────────────────────────────────────
 
     function setHub(address hub, uint128 limit, uint32 window, uint16 feeBps, address feeReceiver, uint8 flashMode)
         external
-        only(owner)
+        onlyRole(DEFAULT_ADMIN_ROLE)
     {
         if (hub == address(0)) revert ZeroAddress();
         // window == 0 would reset `used` on every batch, silently making the limit per batch.
@@ -112,18 +112,5 @@ contract HubGuard is HubBorrowLimit, HubOriginationFee, HubScreening, HubGuardia
         c.feeReceiver = feeReceiver;
         c.flashMode = flashMode;
         emit HubSet(hub, limit, window, feeBps, feeReceiver, flashMode);
-    }
-
-    function setOwner(address a) external only(owner) {
-        if (a == address(0)) revert ZeroAddress();
-        _setRole("owner", a);
-    }
-
-    function setGuardian(address a) external only(owner) {
-        _setRole("guardian", a);
-    }
-
-    function setDenylister(address a) external only(owner) {
-        _setRole("denylister", a);
     }
 }

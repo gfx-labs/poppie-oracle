@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
+import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
 import {P1Base} from "../lib/P1Base.sol";
 import {MockVault} from "../lib/Mocks.sol";
 import {HubGuard} from "../../src/peripheral/capability/HubGuard.sol";
@@ -60,7 +61,7 @@ contract HubGuardDebtCapTest is P1Base {
 
     function test_setDebtCap_onlyOwner() public {
         vm.prank(guardian);
-        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.setDebtCap(address(hub), 1);
     }
 

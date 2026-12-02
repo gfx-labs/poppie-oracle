@@ -27,8 +27,8 @@ contract P1Handler is Test {
 
     constructor(MockVault hub_, HubGuard g_, MockSanctions s_, address feeRcv_, uint256 limit_, uint256 window_, uint256 fee_) {
         (hub, g, sanc, feeRcv, limit, window, feeBps) = (hub_, g_, s_, feeRcv_, limit_, window_, fee_);
-        guardian = g.guardian();
-        denylister = g.denylister();
+        guardian = makeAddr("guardian"); // same label as P1Base: the role holder
+        denylister = makeAddr("denylister");
         // forge-lint: disable-next-line(unsafe-typecast) small constant address
         for (uint256 i; i < 4; ++i) users[i] = address(uint160(0x1000 + i));
     }
@@ -104,7 +104,8 @@ contract P1Handler is Test {
         try g.unpause(address(hub)) { violations++; } catch {}
         try g.removeDenied(users[0]) { violations++; } catch {}
         try g.setHub(address(hub), type(uint128).max, 0, 0, address(0), 1) { violations++; } catch {}
-        try g.setGuardian(address(this)) { violations++; } catch {}
+        bytes32 gr = g.GUARDIAN_ROLE();
+        try g.grantRole(gr, address(this)) { violations++; } catch {}
         vm.stopPrank();
     }
 

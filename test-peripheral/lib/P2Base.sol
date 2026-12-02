@@ -3,10 +3,8 @@ pragma solidity 0.8.24;
 
 import {Test} from "forge-std/Test.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
-import {MockVault, MockEVC, MockSanctions} from "./Mocks.sol";
+import {MockVault, MockEVC, MockSanctions, MockFactory} from "./Mocks.sol";
 import {EscrowGuard} from "../../src/peripheral/capability/EscrowGuard.sol";
-import {IEVCSubset} from "../../src/peripheral/interfaces/IEVCSubset.sol";
-import {ISanctionsList} from "../../src/peripheral/interfaces/ISanctionsList.sol";
 import {EVKOps} from "../../src/peripheral/interfaces/IEVaultHook.sol";
 
 abstract contract P2Base is Test {
@@ -19,6 +17,7 @@ abstract contract P2Base is Test {
 
     MockEVC internal evc;
     MockSanctions internal sanc;
+    MockFactory internal factory;
     EscrowGuard internal g;
     MockVault internal e1; // group G
     MockVault internal e2; // group G
@@ -36,12 +35,19 @@ abstract contract P2Base is Test {
         vm.warp(DAY0 + 10 hours);
         evc = new MockEVC();
         sanc = new MockSanctions();
-        g = new EscrowGuard(
-            IEVCSubset(address(evc)), ISanctionsList(address(sanc)), MAX_LEN, MAX_PER_DAY, 7 days, ops, guardian, scheduler, denylister
-        );
+        factory = new MockFactory();
+        g = new EscrowGuard(address(evc), address(factory), address(sanc), MAX_LEN, MAX_PER_DAY, 7 days, ops);
+        vm.startPrank(ops);
+        g.grantRole(g.GUARDIAN_ROLE(), guardian);
+        g.grantRole(g.SCHEDULER_ROLE(), scheduler);
+        g.grantRole(g.DENYLISTER_ROLE(), denylister);
+        vm.stopPrank();
         e1 = new MockVault(address(0));
         e2 = new MockVault(address(0));
         e3 = new MockVault(address(0));
+        factory.set(address(e1), true);
+        factory.set(address(e2), true);
+        factory.set(address(e3), true);
         e1.setHookConfig(address(g), ESCROW_OPS);
         e2.setHookConfig(address(g), ESCROW_OPS);
         e3.setHookConfig(address(g), ESCROW_OPS);

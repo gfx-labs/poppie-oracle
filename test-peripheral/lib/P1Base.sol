@@ -2,10 +2,8 @@
 pragma solidity 0.8.24;
 
 import {Test} from "forge-std/Test.sol";
-import {MockVault, MockEVC, MockSanctions} from "./Mocks.sol";
+import {MockVault, MockEVC, MockSanctions, MockFactory} from "./Mocks.sol";
 import {HubGuard} from "../../src/peripheral/capability/HubGuard.sol";
-import {IEVCSubset} from "../../src/peripheral/interfaces/IEVCSubset.sol";
-import {ISanctionsList} from "../../src/peripheral/interfaces/ISanctionsList.sol";
 import {EVKOps} from "../../src/peripheral/interfaces/IEVaultHook.sol";
 
 abstract contract P1Base is Test {
@@ -18,6 +16,7 @@ abstract contract P1Base is Test {
 
     MockEVC internal evc;
     MockSanctions internal sanc;
+    MockFactory internal factory;
     MockVault internal hub;
     HubGuard internal g;
 
@@ -31,8 +30,14 @@ abstract contract P1Base is Test {
         vm.warp(1_700_000_000);
         evc = new MockEVC();
         sanc = new MockSanctions();
+        factory = new MockFactory();
         hub = new MockVault(address(0));
-        g = new HubGuard(IEVCSubset(address(evc)), ISanctionsList(address(sanc)), 100, 7 days, ops, guardian, denylister);
+        factory.set(address(hub), true);
+        g = new HubGuard(address(evc), address(factory), address(sanc), 100, 7 days, ops);
+        vm.startPrank(ops);
+        g.grantRole(g.GUARDIAN_ROLE(), guardian);
+        g.grantRole(g.DENYLISTER_ROLE(), denylister);
+        vm.stopPrank();
         hub.setHookConfig(address(g), HUB_OPS);
         vm.prank(ops);
         g.setHub(address(hub), LIMIT, WINDOW, FEE, feeRcv, 1); // FLASH_ON

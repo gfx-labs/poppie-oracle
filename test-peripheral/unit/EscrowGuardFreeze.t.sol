@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
+import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
 import {P2Base} from "../lib/P2Base.sol";
 import {EscrowGuard} from "../../src/peripheral/capability/EscrowGuard.sol";
 import {EVKOps} from "../../src/peripheral/interfaces/IEVaultHook.sol";
@@ -79,10 +80,10 @@ contract EscrowGuardFreezeTest is P2Base {
 
     function test_freeze_addOnly_ownerUnfreezes() public {
         vm.prank(denylister);
-        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.unfreeze(user);
         vm.prank(guardian);
-        vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.freeze(_arr(friend));
         vm.prank(ops);
         g.unfreeze(user);
@@ -101,13 +102,15 @@ contract EscrowGuardFreezeTest is P2Base {
 
     /// @dev Caller extraction trusts the vault to append 20 bytes; a direct caller can forge them, but the
     ///      transfer hooks are view-only, so a forged call can at most read the freeze list.
+    /// @dev A direct (non-vault) call can't forge the appended account: like Euler's `BaseHookTarget`, the
+    ///      suffix is read only for factory vaults; anyone else is checked as `msg.sender`. Read-only either way.
     function test_directHookCall_isReadOnly() public {
         bytes memory forged = abi.encodePacked(abi.encodeWithSignature("transfer(address,uint256)", friend, 1), user);
-        (bool ok, bytes memory ret) = address(g).call(forged);
-        assertFalse(ok);
-        assertEq(ret, _frozenErr(user));
-        (ok,) = address(g).call(abi.encodePacked(abi.encodeWithSignature("transfer(address,uint256)", friend, 1), friend));
-        assertTrue(ok);
+        (bool ok,) = address(g).call(forged);
+        assertTrue(ok, "suffix ignored: checked as this contract, not the frozen user");
+        vm.prank(user);
+        (ok,) = address(g).call(abi.encodeWithSignature("transfer(address,uint256)", friend, 1));
+        assertFalse(ok, "a frozen direct caller is still checked");
         assertTrue(g.frozen(user)); // nothing changed
     }
 }

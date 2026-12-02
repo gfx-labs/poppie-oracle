@@ -112,7 +112,7 @@ The code follows the tiers: `src/peripheral/capability/` holds P1 and P2, and `s
    - vault governance: Euler's emergency governor with `MS_OPS` instant, an emergency key and the cap steward (D12); router governed by `MS_OPS`;
    - hubs: Euler's `HookTargetGuardian` (D15);
    - every Reality escrow: `skim` disabled with the stock hook config.
-2. **Then the capability contract, P1 hub guard:** the hourly borrow limit, with the fee module ready for when the fee is set. Its audit is proposed for Euler funding, in exchange for adding it to Euler's public periphery ("Euler audit proposal", POP-100).
+2. **Then the capability contract, P1 hub guard:** the hourly borrow limit, with the fee module ready for when the fee is set. Its audit is proposed for Euler funding, in exchange for adding it to Euler's public periphery ("Euler audit proposal", POP-100). P1 and P2 now follow Euler's conventions (roles, licence, `BaseHookTarget`).
 3. **P2 is parked:** with sanctions and freezes out of scope, its other features are not needed.
 4. **Hardening (P3–P5, timelocks): maybe, eventually,** after hardening the off-chain side first.
 
@@ -122,11 +122,11 @@ Euler already ships small single-purpose hook targets in `evk-periphery` (`HookT
 
 | Scope | Files | nLOC (non-blank, non-comment) |
 | --- | --- | --- |
-| P1 core: `HubGuard`, `HubGuardStorage`, `HubBorrowLimit`, `HubOriginationFee`, `HubGuardianPause` | 5 | 230 |
+| P1 core: `HubGuard`, `HubGuardStorage`, `HubBorrowLimit`, `HubOriginationFee`, `HubGuardianPause` | 5 | 193 |
 | P1 optional modules: `HubDebtCap`, `HubScreening` | 2 | 50 |
-| Interfaces used (`IEVaultHook`, `IEVCSubset`, `ISanctionsList`) | 3 | 32 |
-| **P1 total** | **10** | **~312** |
-| P2 (parked) | 7 + interfaces | ~300 |
+| Shared access control (`GuardAccessControl`) and interfaces | 3 | 54 |
+| **P1 total** (Euler conventions, 2026-12-02) | **10** | **~297** |
+| P2 (parked) | 7 | 220 |
 | Hardening P3–P5 (not proposed) | 3 + interfaces | ~395 |
 
 Details and the case for and against: `docs/peripheralContracts/EulerAuditProposal.md`.

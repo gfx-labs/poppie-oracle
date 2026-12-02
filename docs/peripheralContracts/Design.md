@@ -187,7 +187,7 @@ Specifications: "Contract specifications" below. All are immutable, hold no fund
 | P4 keeper forwarder | Oracle `keeper` | `admin` (P3 or the Oracle Safe; rotatable with `setAdmin`) adds keys, sets the budget and guardian; through P3 these are delayed, tightening included | Guardian (revoke a key) |
 | P5 router governor | `EulerRouter` governor | `MS_OPS` adds routes and resolved vaults; a timelock makes any other change | — |
 
-The P1 and P2 owner (`MS_OPS`) can rotate their roles instantly (`setOwner`, `setGuardian`, `setDenylister`, and `setScheduler` on P2).
+P1 and P2 use OpenZeppelin roles in Euler's style (2026-12-02): `DEFAULT_ADMIN_ROLE` (`MS_OPS`) grants and revokes `GUARDIAN_ROLE`, `DENYLISTER_ROLE` and, on P2, `SCHEDULER_ROLE`, instantly. Role administration is refused from EVC sub-accounts and operators. Instance B (deployed 2026-11-26) predates this and uses the older `setOwner`/`setGuardian`/`setDenylister`/`setScheduler` setters.
 
 Removing a denylist entry, lifting a pause early, raising a limit or a fee, and adding a keeper are loosening and need `MS_OPS` or the Oracle Safe.
 

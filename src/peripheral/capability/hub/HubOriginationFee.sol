@@ -1,11 +1,14 @@
-// SPDX-License-Identifier: MIT
-pragma solidity 0.8.24;
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+pragma solidity ^0.8.0;
 
 import {HubGuardStorage} from "./HubGuardStorage.sol";
 
 /// @title HubOriginationFee
+/// @custom:security-contact security@euler.xyz
+/// @author GFX Labs (Poppie)
 /// @notice Capability: every borrow in a batch must be matched by a fee borrow to the hub's fee receiver
-///         (G9). EVK has no origination fee; without this, the fee is charged only through Poppie's SDK.
+///        . EVK has no origination fee; without this, a front end can add a fee borrow, but a direct `borrow` skips it.
 abstract contract HubOriginationFee is HubGuardStorage {
     error FeeShort();
 

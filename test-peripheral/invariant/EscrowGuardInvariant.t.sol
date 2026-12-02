@@ -41,7 +41,7 @@ contract P2Handler is Test {
     function addWindow(uint256 grp, uint256 startOff, uint256 len) external {
         uint256 s = block.timestamp + bound(startOff, 0, 2 days);
         uint256 e = s + bound(len, 1, 6 hours);
-        vm.prank(g.scheduler());
+        vm.prank(makeAddr("scheduler"));
         try g.addWindow(groups[grp % 2], SafeCast.toUint40(s), SafeCast.toUint40(e)) {
             days_.push(s / 1 days);
         } catch {}
@@ -49,7 +49,7 @@ contract P2Handler is Test {
 
     function pause(uint256 i, uint256 d) external {
         address e = address(escrows[i % 2]);
-        vm.prank(g.guardian());
+        vm.prank(makeAddr("guardian"));
         try g.pauseDeposits(e, bound(d, 0, 10 days)) {} catch {}
         if (g.pausedUntil(e) < lastPaused[e]) violations++;
         lastPaused[e] = g.pausedUntil(e);
@@ -62,7 +62,7 @@ contract P2Handler is Test {
         } else {
             address[] memory l = new address[](1);
             l[0] = a;
-            vm.prank(g.denylister());
+            vm.prank(makeAddr("denylister"));
             g.deny(l);
             deniedList.push(a);
         }
@@ -72,7 +72,7 @@ contract P2Handler is Test {
     function freeze(uint256 u) external {
         address[] memory l = new address[](1);
         l[0] = users[u % 4];
-        vm.prank(g.denylister());
+        vm.prank(makeAddr("denylister"));
         g.freeze(l);
     }
 
@@ -106,7 +106,7 @@ contract P2Handler is Test {
     }
 
     function hotKeyOverreach(uint256 who) external {
-        address k = who % 3 == 0 ? g.guardian() : who % 3 == 1 ? g.scheduler() : g.denylister();
+        address k = who % 3 == 0 ? makeAddr("guardian") : who % 3 == 1 ? makeAddr("scheduler") : makeAddr("denylister");
         vm.startPrank(k);
         try g.unpause(address(escrows[0])) { violations++; } catch {}
         try g.clearWindows(groups[0], block.timestamp / 1 days) { violations++; } catch {}

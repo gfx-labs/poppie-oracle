@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
+import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
 import {P1Base} from "../lib/P1Base.sol";
 import {MockVault} from "../lib/Mocks.sol";
 import {HubGuard} from "../../src/peripheral/capability/HubGuard.sol";
@@ -12,8 +13,12 @@ import {HubOriginationFee} from "../../src/peripheral/capability/hub/HubOriginat
 import {HubScreening} from "../../src/peripheral/capability/hub/HubScreening.sol";
 
 contract HubGuardUnitTest is P1Base {
-    function test_isHookTarget() public view {
-        assertEq(g.isHookTarget(), HubGuard.isHookTarget.selector);
+    /// @dev Euler `BaseHookTarget`: the magic value only for vaults from the recognized factory.
+    function test_isHookTarget() public {
+        vm.prank(address(hub));
+        assertEq(g.isHookTarget(), bytes4(keccak256("isHookTarget()")));
+        vm.prank(user);
+        assertEq(g.isHookTarget(), bytes4(0));
     }
 
     function test_borrowWithFee_passes_andClearsBatch() public {
@@ -79,7 +84,7 @@ contract HubGuardUnitTest is P1Base {
     }
 
     function test_onlyOwnerSetsHub() public {
-        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.setHub(address(hub), LIMIT, WINDOW, 0, address(0), 1);
     }
 
@@ -223,7 +228,7 @@ contract HubGuardUnitTest is P1Base {
         vm.expectRevert(HubGuardStorage.InvalidConfig.selector);
         g.pause(address(hub), 7 days + 1);
         vm.stopPrank();
-        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.pause(address(hub), 1);
     }
 
@@ -231,7 +236,7 @@ contract HubGuardUnitTest is P1Base {
         vm.prank(guardian);
         g.pause(address(hub), 1 hours);
         vm.prank(guardian);
-        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.unpause(address(hub));
         vm.prank(ops);
         g.unpause(address(hub));
@@ -294,7 +299,7 @@ contract HubGuardUnitTest is P1Base {
         g.deny(_arr(user));
         assertTrue(g.isBlocked(user));
         vm.prank(denylister);
-        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
         g.removeDenied(user);
         vm.prank(ops);
         g.removeDenied(user);
@@ -339,16 +344,18 @@ contract HubGuardUnitTest is P1Base {
     }
 
     function test_roles() public {
-        vm.startPrank(ops);
-        g.setGuardian(address(1));
-        g.setDenylister(address(2));
-        g.setOwner(address(3));
-        vm.stopPrank();
-        assertEq(g.guardian(), address(1));
-        assertEq(g.denylister(), address(2));
-        assertEq(g.owner(), address(3));
+        assertTrue(g.hasRole(g.DEFAULT_ADMIN_ROLE(), ops));
+        assertTrue(g.hasRole(g.GUARDIAN_ROLE(), guardian));
+        assertTrue(g.hasRole(g.DENYLISTER_ROLE(), denylister));
+        bytes32 guardianRole = g.GUARDIAN_ROLE();
         vm.prank(ops);
-        vm.expectRevert(HubGuardStorage.Unauthorized.selector);
-        g.setGuardian(ops);
+        g.grantRole(guardianRole, address(1));
+        assertTrue(g.hasRole(guardianRole, address(1)));
+        vm.prank(guardian);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
+        g.grantRole(guardianRole, guardian);
+        vm.prank(denylister);
+        vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
+        g.setHub(address(hub), 1, 1, 0, address(0), 0);
     }
 }

@@ -1,12 +1,15 @@
-// SPDX-License-Identifier: MIT
-pragma solidity 0.8.24;
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+pragma solidity ^0.8.0;
 
 import {EscrowGuardStorage} from "./EscrowGuardStorage.sol";
 
 /// @title EscrowWindows
-/// @notice Capability (marginal): issuer maintenance windows enforced on-chain per group of escrows (G8),
-///         for windows the issuer itself does not pause on-chain. The scheduler key can only add bounded
-///         windows; `MS_OPS` maps escrows to groups and clears windows.
+/// @custom:security-contact security@euler.xyz
+/// @author GFX Labs (Poppie)
+/// @notice Capability (marginal): issuer maintenance windows enforced on-chain per group of escrows,
+///         for windows the issuer itself does not pause on-chain. The scheduler role can only add bounded
+///         windows; `DEFAULT_ADMIN_ROLE` maps escrows to groups and clears windows.
 abstract contract EscrowWindows is EscrowGuardStorage {
     error InWindow();
     error InvalidWindow();
@@ -16,19 +19,19 @@ abstract contract EscrowWindows is EscrowGuardStorage {
     event WindowAdded(address indexed group, uint256 indexed day, uint40 start, uint40 end);
     event WindowsCleared(address indexed group, uint256 indexed day);
 
-    /// @notice Map an escrow to an issuer group (A23); `group == 0` unconfigures it.
-    function setEscrow(address escrow, address group) external only(owner) {
+    /// @notice Map an escrow to an issuer group; `group == 0` unconfigures it.
+    function setEscrow(address escrow, address group) external onlyRole(DEFAULT_ADMIN_ROLE) {
         groupOf[escrow] = group;
         emit EscrowSet(escrow, group);
     }
 
-    function clearWindows(address group, uint256 day) external only(owner) {
+    function clearWindows(address group, uint256 day) external onlyRole(DEFAULT_ADMIN_ROLE) {
         delete _windows[group][day];
         emit WindowsCleared(group, day);
     }
 
     /// @notice Add a future window `[start, end)` within one UTC day, at most `maxWindowLen` long.
-    function addWindow(address group, uint40 start, uint40 end) external only(scheduler) {
+    function addWindow(address group, uint40 start, uint40 end) external onlyRole(SCHEDULER_ROLE) {
         if (group == address(0) || start < block.timestamp || end <= start || end - start > maxWindowLen) {
             revert InvalidWindow();
         }

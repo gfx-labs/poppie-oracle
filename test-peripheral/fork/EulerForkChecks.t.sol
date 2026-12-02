@@ -92,9 +92,7 @@ contract EulerForkChecksTest is ForkUtil {
         IEulerEarnFactorySubset f = IEulerEarnFactorySubset(EULER_EARN_FACTORY);
         assertTrue(f.isStrategyAllowed(address(hub)), "Earn rejects a plain factory hub");
 
-        HubGuard g = new HubGuard(
-            IEVCSubset(EVC), ISanctionsList(CHAINALYSIS), 100, 7 days, address(this), address(this), address(this)
-        );
+        HubGuard g = new HubGuard(EVC, EVAULT_FACTORY, CHAINALYSIS, 100, 7 days, address(this));
         uint32 ops = EVKOps.OP_BORROW | EVKOps.OP_FLASHLOAN | EVKOps.OP_DEPOSIT | EVKOps.OP_MINT | EVKOps.OP_SKIM
             | EVKOps.OP_VAULT_STATUS_CHECK;
         hub.setHookConfig(address(g), ops);
@@ -184,9 +182,7 @@ contract EulerForkChecksTest is ForkUtil {
     }
 
     function test_fork_opVaultStatusCheckIsHighestOpBit() public {
-        HubGuard g = new HubGuard(
-            IEVCSubset(EVC), ISanctionsList(CHAINALYSIS), 100, 7 days, address(this), address(this), address(this)
-        );
+        HubGuard g = new HubGuard(EVC, EVAULT_FACTORY, CHAINALYSIS, 100, 7 days, address(this));
         hub.setHookConfig(address(g), EVKOps.OP_VAULT_STATUS_CHECK);
         vm.expectRevert(); // OP_MAX_VALUE = 1 << 15: the copied constants end at the right bit
         hub.setHookConfig(address(g), EVKOps.OP_VAULT_STATUS_CHECK << 1);

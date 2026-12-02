@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
+import {IAccessControl} from "@openzeppelin/contracts/access/IAccessControl.sol";
 import {P2Base} from "../lib/P2Base.sol";
 import {EscrowSkimBlock} from "../../src/peripheral/capability/escrow/EscrowSkimBlock.sol";
 import {EscrowGuardStorage} from "../../src/peripheral/capability/escrow/EscrowGuardStorage.sol";
@@ -59,7 +60,7 @@ contract EscrowGuardSkimBlockTest is P2Base {
         address[4] memory notOwner = [guardian, scheduler, denylister, user];
         for (uint256 i; i < notOwner.length; ++i) {
             vm.prank(notOwner[i]);
-            vm.expectRevert(EscrowGuardStorage.Unauthorized.selector);
+            vm.expectPartialRevert(IAccessControl.AccessControlUnauthorizedAccount.selector);
             g.setSkimDisabled(address(e1), true);
         }
     }

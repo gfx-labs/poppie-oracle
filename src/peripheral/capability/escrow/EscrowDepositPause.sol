@@ -1,10 +1,13 @@
-// SPDX-License-Identifier: MIT
-pragma solidity 0.8.24;
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+pragma solidity ^0.8.0;
 
 import {EscrowGuardStorage} from "./EscrowGuardStorage.sol";
 
 /// @title EscrowDepositPause
-/// @notice Renewable, extend-only pause of collateral inflows to one escrow (G1, G2). Not a capability on its
+/// @custom:security-contact security@euler.xyz
+/// @author GFX Labs (Poppie)
+/// @notice Renewable, extend-only pause of collateral inflows to one escrow. Not a capability on its
 ///         own: the emergency key can set the escrow's supply cap to current supply. It lives here because EVK
 ///         allows one hook target per vault.
 abstract contract EscrowDepositPause is EscrowGuardStorage {
@@ -13,7 +16,7 @@ abstract contract EscrowDepositPause is EscrowGuardStorage {
     event DepositsPaused(address indexed escrow, uint40 until);
     event DepositsUnpaused(address indexed escrow);
 
-    function pauseDeposits(address escrow, uint256 duration) external only(guardian) {
+    function pauseDeposits(address escrow, uint256 duration) external onlyRole(GUARDIAN_ROLE) {
         if (duration > maxPauseDuration) revert InvalidConfig();
         // forge-lint: disable-next-line(unsafe-typecast) duration <= type(uint32).max (constructor): fits uint40
         uint40 until = uint40(block.timestamp + duration);
@@ -23,7 +26,7 @@ abstract contract EscrowDepositPause is EscrowGuardStorage {
         }
     }
 
-    function unpause(address escrow) external only(owner) {
+    function unpause(address escrow) external onlyRole(DEFAULT_ADMIN_ROLE) {
         pausedUntil[escrow] = 0;
         emit DepositsUnpaused(escrow);
     }

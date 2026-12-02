@@ -1,25 +1,29 @@
-// SPDX-License-Identifier: MIT
-pragma solidity 0.8.24;
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+pragma solidity ^0.8.0;
 
 import {EscrowGuardStorage} from "./EscrowGuardStorage.sol";
 
 /// @title EscrowScreening
-/// @notice Capability: sanctions and denylist screening of direct collateral deposits (G7). Mostly redundant
-///         for xStocks, whose token already screens. The denylist key can only add; removal is `MS_OPS`.
+/// @custom:security-contact security@euler.xyz
+/// @author GFX Labs (Poppie)
+/// @notice Capability: sanctions and denylist screening of direct collateral deposits. Redundant for
+///         collateral tokens that screen transfers themselves. The denylister role can only add; removal is
+///         `DEFAULT_ADMIN_ROLE`.
 abstract contract EscrowScreening is EscrowGuardStorage {
     error Blocked(address account);
 
     event Denied(address indexed account);
     event Undenied(address indexed account);
 
-    function deny(address[] calldata accounts) external only(denylister) {
+    function deny(address[] calldata accounts) external onlyRole(DENYLISTER_ROLE) {
         for (uint256 i; i < accounts.length; ++i) {
             denied[accounts[i]] = true;
             emit Denied(accounts[i]);
         }
     }
 
-    function removeDenied(address a) external only(owner) {
+    function removeDenied(address a) external onlyRole(DEFAULT_ADMIN_ROLE) {
         denied[a] = false;
         emit Undenied(a);
     }

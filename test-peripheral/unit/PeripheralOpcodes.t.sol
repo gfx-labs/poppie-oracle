@@ -3,7 +3,7 @@ pragma solidity 0.8.24;
 
 import {Opcodes} from "../lib/Opcodes.sol";
 import {P3Base} from "../lib/P3Base.sol";
-import {MockEVC, MockSanctions} from "../lib/Mocks.sol";
+import {MockEVC, MockSanctions, MockFactory} from "../lib/Mocks.sol";
 import {HubGuard} from "../../src/peripheral/capability/HubGuard.sol";
 import {EscrowGuard} from "../../src/peripheral/capability/EscrowGuard.sol";
 import {KeeperForwarder} from "../../src/peripheral/hardening/KeeperForwarder.sol";
@@ -35,7 +35,7 @@ contract PeripheralOpcodesTest is P3Base {
         _assertClean(
             address(
                 new EscrowGuard(
-                    IEVCSubset(address(new MockEVC())), ISanctionsList(address(new MockSanctions())), 1 hours, 3, 1 days, safe, guardian, guardian, guardian
+                    address(new MockEVC()), address(new MockFactory()), address(new MockSanctions()), 1 hours, 3, 1 days, safe
                 )
             )
         );
@@ -64,7 +64,7 @@ contract PeripheralOpcodesTest is P3Base {
     function test_P1_clean() public {
         _assertClean(
             address(
-                new HubGuard(IEVCSubset(address(new MockEVC())), ISanctionsList(address(new MockSanctions())), 100, 1 days, safe, guardian, guardian)
+                new HubGuard(address(new MockEVC()), address(new MockFactory()), address(new MockSanctions()), 100, 1 days, safe)
             )
         );
     }

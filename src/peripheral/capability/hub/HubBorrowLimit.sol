@@ -1,11 +1,14 @@
-// SPDX-License-Identifier: MIT
-pragma solidity 0.8.24;
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+pragma solidity ^0.8.0;
 
 import {IEVaultHook} from "../../interfaces/IEVaultHook.sol";
 import {HubGuardStorage} from "./HubGuardStorage.sol";
 
 /// @title HubBorrowLimit
-/// @notice Capability: net new borrowing per hub per fixed window (G1, G12). No stock Euler contract
+/// @custom:security-contact security@euler.xyz
+/// @author GFX Labs (Poppie)
+/// @notice Capability: net new borrowing per hub per fixed window. No stock Euler contract
 ///         rate-limits borrows; caps bound the stock, not the flow.
 abstract contract HubBorrowLimit is HubGuardStorage {
     error LimitExceeded();
