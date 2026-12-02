@@ -1,5 +1,7 @@
 # Issuers on Arbitrum at a glance
 
+**Launch plan (2026-12-01): Reality rTokens are the primary assets (D10); xStocks is not the launch issuer.** Reality's Uniswap-only exit conflicts with D9 as written (no onboarding with an issuer): an atomic redemption needs Reality to register the liquidator. Under review in POP-70.
+
 *Nov 5, 2026 (UTC); updated Nov 16. Poppie will not onboard directly with any issuer and runs no liquidator at launch; third parties liquidate through providers the issuer already allows, and caps limit exposure to the exit that exists (D9). Details and evidence (finding IDs in brackets): `xStocks.md`, `Robinhood.md`, `Reality.md` and `Dinari-Ondo.md` in this folder. Liquidity policy and corporate actions: `docs/zeroContracts/Design.md`.*
 
 | | xStocks (Backed) | Robinhood Stock Tokens | Dinari | Ondo GM | Reality |
@@ -15,9 +17,9 @@
 | **Known incidents** | HONx halved for 8 h 25 min, 2026-06-29 [XS-13] | SOXX 3:1 split applied a day early (2026-11-04), reverted, re-applied 11-05 [RH-6, RE-5] | — | — | rCRWD split a week early and reversed; rHON reverse split applied twice (2026-06-29); splits left unexecuted (rMTUM, rQUAL and 6 older); SOXX applied 6 h before the open [RE-4, RE-5] |
 | **Mergers, delistings** | Wrapper holders must unwrap first; none completed yet; KVUEx pending [XS-8, XS-12] | Not active; undocumented [RH-9] | — | — | 4 delisted, balances left, no payout seen; process unknown [RE-11, RE-12] |
 | **Upgrades, admin** | 2-of-3 Safe, no timelock | EOAs on one registry for all tokens [RH-8] | EOA owns beacons [DN-4] | — | One beacon for all tokens, 3-of-5 Safe, no timelock; **source unverified** [RE-7] |
-| **Verdict** | **Listable, with caps sized to Backed's quoted depth per session** | **Good design; wait for Arbitrum; issuer risk accepted** | **Blocked** (`recover`) | **Unavailable** | **Not now** (liquidity, issuer record, unverified code) [D10] |
+| **Verdict** | **Listable; not the launch issuer** (secondary, POP-72) | **Good design; wait for Arbitrum; issuer risk accepted** | **Blocked** (`recover`) | **Unavailable** | **Primary launch issuer** (D10, 2026-12-01); gated on an exit route and Reality's answers (POP-70) |
 
-Open items: tracked in Linear, project Euler v2 (Poppie).
+Open items: tracked in Linear (project Euler v2), which is the source of truth for open work.
 
 ## Reality dividends in an escrow
 
@@ -34,11 +36,13 @@ For Poppie, with no Merkl relationship (the default):
 - **The collateral price still drops on the ex-date,** so depositors are worse off until then. This needs disclosure.
 - **Owed to depositors, not to the escrow.** Merkl traces each balance through a supported protocol to the owner of the position: for Poppie, the owner of the Euler sub-account holding the escrow shares. That owner may be an EOA, a Safe or a smart wallet. Withheld dividends would be back-paid to whoever owned each position at each record date, so the escrow never needs to claim anything.
 - **Not protocol revenue in either case.** The dividends belong to depositors, and a wrapper to capture them would go against Reality's stated policy, so we dropped the idea.
+- **Disable `skim` on Reality escrows.** If Merkl ever named the escrow itself, a stock dividend in the same rToken would sit above the escrow's cash where anyone could `skim` it. The stock hook config `(address(0), OP_SKIM)` blocks that; with P2 installed, `setSkimDisabled` does.
 
-**Merkl support** (optional; POP-72): Merkl already lists Euler and EulerEarn as protocols, but we found no public sign of Reality snapshots covering them. Details: RE-9.
+**Merkl support** (POP-70): Merkl already lists Euler and EulerEarn as protocols, but we found no public sign of Reality snapshots covering them. Details: RE-9.
 
 ## Applies to every issuer
 
 - The keeper must apply only multiplier changes that match a known corporate action. The HONx, SOXX and rHON errors would otherwise reach the price; Reality's double rHON step is an exact −50% push, which a 5000 bps breaker allows.
 - Corporate-action responses must be automated: issuer notice can be under 15 minutes (xStocks), and Reality can execute a split before its effective time. Both are too fast for a Safe.
+- Keeper support: xStocks and Reality are implemented behind one issuer interface (oracleSystem `pkg/issuer`; KEEP-23). Reality is held across the gap between its early execution and split-adjusted trading, never priced through it (KEEP-24 to KEEP-27). Robinhood still needs its implementation.
 - Cap exposure per issuer: one key set covers every token from that issuer.

@@ -2,15 +2,15 @@
 
 *Nov 16, 2026. This is the baseline design. Poppie deploys no new contracts: the audited v1 `PoppieEulerOracle` and `PoppieEulerAdapter` (tag `v1-bsc`) are redeployed unchanged, and everything else is stock Euler and Safe. The peripheral-contract design (`docs/peripheralContracts/Design.md`) is this design plus five small Poppie contracts, and documents only what differs. Executive comparison: `docs/Overview.md`.*
 
-*Evidence is cited by finding ID: XS (`docs/issuerResearch/xStocks.md`), RH (`Robinhood.md`), RE (`Reality.md`), DN and ON (`Dinari-Ondo.md`), KEEP-2 to KEEP-22 (`docs/evaluation/Keeper.md`), and A, B, DIV, PATH, PAUSE, KEEP-1 (`docs/evaluation/Contracts.md`).*
+*Evidence is cited by finding ID: XS (`docs/issuerResearch/xStocks.md`), RH (`Robinhood.md`), RE (`Reality.md`), DN and ON (`Dinari-Ondo.md`), KEEP-2 to KEEP-29 (`docs/evaluation/Keeper.md`), and A, B, DIV, PATH, PAUSE, KEEP-1 (`docs/evaluation/Contracts.md`).*
 
 ## Summary
 
 - **What:** USDC lending on Euler V2 (Arbitrum) against tokenized equities, from about 100 assets at launch toward 500.
-- **Contracts:** the v1 oracle and adapter, plus stock Euler (EVK, EulerRouter, Earn, `GovernorAccessControlEmergency`, `CapRiskSteward`, optionally `HookTargetGuardian` and timelocks), Safe, Zodiac Roles and OpenZeppelin `TimelockController`. **No new Poppie contracts.**
+- **Contracts:** the v1 oracle and adapter, plus stock Euler (EVK, EulerRouter, Earn, `GovernorAccessControlEmergency`, `CapRiskSteward`, `HookTargetGuardian`) and Safes. Timelocks are hardening and are not used at launch (D12, D13; same as BSC, whose oracle admin is a 2-of-3 Safe with no timelock). **No new Poppie contracts.**
 - **Prices:** a keeper extended from the BSC keeper pushes one USD price per asset, used for both borrowing and liquidation, after blocking checks on the stock price and the issuer multiplier (D11).
 - **Risk:** losses are bounded by limits set in advance (supply caps, borrow-cap headroom, LTV buffers, the loss reserve). Tightening is instant through a hot key; loosening needs `MS_OPS`, apart from bounded cap raises by the cap steward.
-- **Main open risk:** no issuer has a listable market on Arbitrum today; xStocks is the only launch candidate, and its exit is Backed's own inventory.
+- **Primary launch issuer: Reality rTokens (D10, decided 2026-12-01).** The main open risk is Reality's exit liquidity: redemption is gated by Reality, and the only market is four Uniswap pools of about $190k each (RE-10, POP-70). Launch caps are not set yet (POP-43).
 
 | Choice | Gain | Cost |
 | --- | --- | --- |
@@ -134,7 +134,7 @@ Repay quickly: until the reserve repays, the hub's share price overstates its as
 
 ## Issuers
 
-At launch Poppie lists only tokens whose dividends are reinvested by the issuer.
+At launch Reality rTokens are the primary assets (D10). Reality pays dividends outside the token, to the depositor (RE-9), so they never reach the escrow (D4 amended). Every other issuer listed must reinvest dividends.
 
 | Issuer | Mechanism | Held in the escrow vault | Priced asset |
 | --- | --- | --- | --- |
@@ -142,11 +142,11 @@ At launch Poppie lists only tokens whose dividends are reinvested by the issuer.
 | Dinari | Balances rebase on splits; cash dividends (USD+) to KYC-registered holders | Wrapped dShare, if its issues are resolved. See `docs/issuerResearch/Dinari-Ondo.md` | The wrapper share |
 | Ondo GM | Static balances, dividends reinvested | The token | The token. **Not on Arbitrum**: the BSC token addresses have no code there |
 | Robinhood | Static raw balances (ERC-8056); `uiMultiplier()` carries splits and reinvested dividends | The token. See `docs/issuerResearch/Robinhood.md` | The token. **Robinhood Chain only today**; Arbitrum expected |
-| Reality | Static raw balances (ERC-8056) since 2026-10-17, rebased before; cash (USDT0) and stock (rToken) dividends paid separately to the depositor via Merkl; withheld for unsupported protocols | The token, if listed. See `docs/issuerResearch/Reality.md` | The token. **On Arbitrum; not listable now** (D10) |
+| Reality | Static raw balances (ERC-8056) since 2026-10-17, rebased before; cash (USDT0) and stock (rToken) dividends paid separately to the depositor via Merkl; withheld for unsupported protocols | The token. See `docs/issuerResearch/Reality.md` | The token. **On Arbitrum; primary launch issuer** (D10) |
 | Others | Not researched (POP-72) | — | — |
 
 - **No issuer wrapper:** for a rebasing token without one, an unmodified OpenZeppelin `ERC4626` (`decimalsOffset = 0`, with a seed deposit) is the fallback (D3).
-- **Not listed at launch:** tokens that pay dividends in cash to the holder (D4).
+- **Not listed at launch:** tokens that pay cash dividends into the holder's balance or the escrow (D4). Reality's dividends bypass the escrow (paid to the depositor through Merkl, withheld until Merkl supports Poppie's escrows, RE-9), so D4 doesn't exclude them. `skim` is disabled on every Reality escrow with the stock hook config `(address(0), OP_SKIM)`.
 
 **Why the wrapper:** an EVK vault tracks its own cash. Tokens that arrive without a deposit can be taken by anyone through `skim`, and a reverse split leaves the vault owing more than it holds. A wrapper's share count never changes on its own.
 
@@ -194,7 +194,7 @@ Set by Poppie: the largest loss from one issuer's collateral turning out unbacke
 | **Wrong price within the oracle's bounds** (keeper bug, bad feed, wrong multiplier) | Keeper's blocking gates (D11) **[Policy]**; per-push breaker and cumulative cap **[v1]**; borrow headroom (R2); emergency freeze | Breaker and cumulative cap per name; R2 across hubs | A wrong price inside the breaker goes live until the next push or a freeze |
 | **Issuer multiplier error** (HONx, SOXX) | Keeper's multiplier gate: unexplained changes are not pushed (KEEP-11) **[Policy]** | The price stays at the last good value | Wrapper balances already reflect the error; the name goes stale until fixed |
 | **Oracle Safe compromised** | Signer hygiene; alerts on every admin call; option to put the oracle admin behind a timelock (D13) | **None** if the admin is a Safe: any price, instantly. With a timelock: nothing lands before the delay | Unbounded (Safe) or slow corrections (timelock). R2 limits how much can be borrowed against a forged price |
-| **Keeper key stolen** | Breaker and cumulative cap **[v1]**; Oracle Safe revokes with `setKeeper`; preferred: keeper behind a Safe with Zodiac Roles allowing only `keeperPushPrices` (D14) | Breaker per push, cumulative cap per window | With push-only Roles: wrong prices within the breaker until revoked. With a bare keeper key: it can pause **every** asset, wiping every price; recovery is about 12M gas of `adminSetPrice` |
+| **Keeper key stolen** | Breaker and cumulative cap **[v1]**; Oracle Safe revokes with `setKeeper`; the key lives in Google Cloud KMS, is used only by the keeper service, and its IAM is limited to that service (D14) | Breaker per push, cumulative cap per window | Wrong prices within the breaker until revoked; it can pause **every** asset, wiping every price (recovery is about 12M gas of `adminSetPrice`). Hardening, Medium (denial of service): handled off-chain (KMS IAM, alerts, `setKeeper` runbook) |
 | **`MS_OPS` compromised** | Signer hygiene; decoded, simulated review; alerts on every governance change; Euler's emergency governor, with optional timelocks (D12) | Without a timelock, nothing: any LTV, route or hook, instantly. With a timelock: visible for the delay and cancellable | Users trust its signers |
 | **Liquidations fail** (thin exit, weekends) | Caps sized to exit depth per priced session, LTV buffers, discounts, session gating, loss reserve (see "Thin liquidity and liquidations") **[Policy]** | Exit depth × cap share per name (R5) | Bad debt above the reserve is socialized (`MS_OPS` turns loss-sharing on) |
 | **Gap through the breaker** (Monday open, earnings) | Price goes stale (borrow, withdraw and liquidation freeze for holders); LTV buffers; pre-built `adminSetPrice` batches | LTV buffer per class | Stale names can't be liquidated until the Oracle Safe signs |
@@ -215,7 +215,7 @@ Set by Poppie: the largest loss from one issuer's collateral turning out unbacke
 | Borrow-cap headroom (cap = borrows + headroom, raised daily) | Cap steward key, within a bounded factor | Daily | Bursts larger than the headroom | Everything | **[Euler]** `CapRiskSteward` |
 | Pause borrows and flash loans on a hub, for a fixed time | Guardian on Euler's `HookTargetGuardian` (D15) | Seconds | Borrowing and flash loans | Repay, liquidation, deposits | **[Euler]** |
 | Disable all operations on a vault | Emergency key (hook role), or `MS_OPS` | Seconds (key) | Everything, including repay and liquidation | Nothing | **[Euler]**; catastrophe only |
-| `pauseAssets` | Oracle admin; or an on-call role in the keeper Safe (D14, preferred), or a bare keeper key | Seconds (on-call role or keeper key); the timelock delay if the admin is timelocked (D13 option B) | Pricing of a name; wipes its price | — | **[v1]** |
+| `pauseAssets` | Oracle admin (plain Safe, D13) or the keeper key (KMS, D14) | Seconds (keeper key) or as fast as the Oracle Safe signs | Pricing of a name; wipes its price | — | **[v1]** |
 | Liquidation-LTV cut with a ramp | `MS_OPS` | Hours | Winds a name down | — | **[Euler]** |
 | Earn allocation to a hub to 0 | `MS_OPS` (curator) | Minutes to hours | New lender USDC into a hub | Existing deposits | **[Euler]** |
 | Stop listing an issuer; delist | `MS_OPS` | Hours to days | New exposure | — | **[Policy]** |
@@ -239,10 +239,10 @@ Poppie writes no contracts. That leaves three kinds of gap. `docs/Overview.md`, 
 - **The origination fee.** The SDK charges it; direct callers don't pay;
 - **Issuer pause windows** the issuer doesn't enforce on-chain. Where the issuer pauses its token, direct calls revert anyway.
 
-**Covered with stock contracts, at a small cost:**
+**Hardening left out at launch** (Overview, "Triage rubric"; each is graded by the worst a compromised key can do without it):
 
-- **Keeper pauses.** A keeper Safe with Zodiac Roles allowing only `keeperPushPrices` (D14, preferred) means a stolen keeper key can't pause any price. Cost: a keeper change (KEEP-21); `pauseAssets` moves to a separate on-call role or stays with the oracle admin;
-- **Route overwrites.** A router timelock delays them. Cost: listings wait for the delay too, so they are queued ahead.
+- **Keeper pauses** (Medium, denial of service). A keeper Safe with push-only Zodiac Roles would stop a stolen key pausing prices. Not planned: the keeper key lives in Google Cloud KMS (D14), and recovery is `setKeeper` plus `adminSetPrice`;
+- **Route overwrites** (High, theft). A router timelock would delay them. Not at launch: `MS_OPS` governs the router directly, with alerts on every change (D12).
 
 No design can **seize or return** funds.
 
@@ -451,6 +451,11 @@ Size LTV buffers for weekend gaps, and size caps so third-party liquidators can 
    - **spin-offs (xStocks):** so far Backed has folded the spin-off's value into the parent's multiplier (CMCSAx +4.7% after the Versant spin-off, XS-11); no second token was delivered. Accept a rise of about the spin-off's value on or after the distribution date;
    - reject any multiplier change that doesn't match a known corporate action (alert, don't push). For xStocks, that includes any `Administrative` reason and any on-chain schedule with no API entry. A HONx-style halving (−50%) would pass a 5000 bps breaker, as used on BSC, though not this plan's proposed 20% blue-chip breaker (XS-13). Backed's API reported the same values, so only the corporate-action calendar catches this (KEEP-11);
    - **the calendar:** a market-data source of splits, dividends and spin-offs, with ex-dates and ratios, plus a reviewed file for manual approvals. Every reinvested dividend changes the multiplier, so without a feed each one stops pricing until someone adds it. Vendor: POP-84 (KEEP-14).
+   - **Reality** (if listed; D10), where the multiplier carries splits only and changes the moment Reality's Safe executes a registry action, with no on-chain schedule (RE-1, RE-2):
+     - price before the effective time as usual. The multiplier and the equity quote are read at one block and agree, and the pushed price per raw token stays correct when the split executes;
+     - hold the name (`split_pending`) from the effective time until executed, and after execution until the equity source quotes the post-split side (`split_regime_pending`). Never compute a price through the gap; pages only if still held 2 h after the ex-date open (KEEP-24);
+     - accept a step only if exactly one executed registry action and one unused calendar split explain it; anything else pages (rHON, KEEP-25). Beacon upgrades, registry replacement and `rebaseIndex ≠ 1e18` halt the names (KEEP-26);
+     - dividends (cash in USDT0, stock in rTokens) never touch the multiplier: the ex-date drop is an ordinary price move through the gates and breaker, and it never recovers. Size LTV buffers above the largest expected dividend, warn ahead when one exceeds the breaker (KEEP-27), and disable `skim` on Reality escrows (`setHookConfig(address(0), OP_SKIM)`), so a dividend paid to the escrow address can't be taken;
 4. **Large moves:** reverse splits, or gaps beyond the breaker, go through a pre-built `adminSetPrice` batch.
 5. **Mergers, delistings and token migrations** (and any spin-off not handled through the multiplier): Backed handles these case by case and says users are made whole, with notice that depends on when Backed learns of the event. No mechanism or minimum notice is committed. On-chain, no merger or delisting with outside holders has completed yet; when Backed drops a token, the old contract stays live and nothing is burned or converted (XS-12). Kenvue (KVUEx, being acquired by Kimberly-Clark) is the first pending case: the API already shows it as redemption-only and halted. **Payouts do not reach V2 wrapper holders:** Backed requires holders to unwrap, and offers a way to sell the token (Atomic RFQ through protocols, or other ways). Poppie's escrows hold wrapper shares, so every position in the name must be closed or liquidated, and the wrapper redeemed, before the event. Robinhood's API lists these event types but marks none active, and their payout to contract holders is undocumented. So, for any such event, from either issuer, announced or detected from market data:
    - treat the name as a wind-down: freeze its escrow supply cap and ramp its liquidation LTV down, early enough that positions are closed or liquidated before Backed's unwrap deadline;
@@ -482,7 +487,7 @@ No Poppie-written contract is deployed. Euler's governance contracts are used as
 | `PoppieEulerOracle` | Existing, audited | 1 | `admin`: Oracle Safe. `keeper`: keeper key |
 | `PoppieEulerAdapter` | Existing, audited | 1 | `admin`: `MS_OPS` |
 | USDC/USD fixed-rate oracle | Euler `FixedRateOracle` | 1 | Immutable |
-| EulerRouter | Euler | 1 | Governor: `MS_OPS`, or a router timelock with `MS_OPS` as proposer (recommended) |
+| EulerRouter | Euler | 1 | Governor: `MS_OPS` (no timelock at launch, D12) |
 | Kink IRMs | Euler IRM factory | 1 per band, plus Prime | Set by `MS_OPS` |
 | Hubs (borrow vaults) | EVK | 1 + 3 | `governorAdmin`: Euler's emergency governor (D12); roles held by `MS_OPS` |
 | Escrow vaults | EVK factory, escrow config | 1 per asset | `governorAdmin`: Euler's emergency governor (D12) |
@@ -490,10 +495,10 @@ No Poppie-written contract is deployed. Euler's governance contracts are used as
 | Euler Earn vaults | Euler Earn `b2fd6e6` | 2 | Owner and curator: `MS_OPS` |
 | Emergency governor | Euler `GovernorAccessControlEmergency` (D12) | 1, as `governorAdmin` of every vault | Roles: `MS_OPS` (or its timelock), emergency key |
 | Cap steward | Euler `CapRiskSteward` | 1 | Cap steward key, within its factor |
-| Timelocks (optional, D12) | OZ `TimelockController`, via Euler's factory | 0 or 2 | Proposer: `MS_OPS` |
-| Oracle timelock (recommended, D13 option B) | OZ `TimelockController` | 0 or 1 | Proposer: Oracle Safe; canceller: a second Safe |
-| Hub guardian (optional, D15) | Euler `HookTargetGuardian` | 1 | Guardian key |
-| Keeper Safe (preferred, D14) | Safe + Zodiac Roles | 1 | Keeper keys may call only `keeperPushPrices`. `pauseAssets`, if kept here, goes to a separate on-call role |
+| Timelocks (not at launch; hardening, D12) | OZ `TimelockController`, via Euler's factory | 0 | Proposer: `MS_OPS` |
+| Oracle timelock (not at launch; hardening, D13) | OZ `TimelockController` | 0 | — |
+| Hub guardian (D15, kept: speed) | Euler `HookTargetGuardian` | 1 | Guardian key |
+| Keeper key (D14) | Google Cloud KMS key | 1 | Used only by the keeper service; IAM limited to it. No keeper Safe or Zodiac Roles |
 | Oracle Safe, `MS_OPS`, reserve Safe | Safe | 3 | Their signers |
 
 Euler core contracts (EVC, factories, lenses, `ProtocolConfig`) are used at Euler's Arbitrum addresses. The oracle and adapter are compiled with their original settings (solc 0.8.24, `shanghai`) and verified byte-for-byte.
@@ -512,8 +517,8 @@ The oracle and adapter have no role system. Each slot holds one address, which m
 
 | Slot | Contract | Functions | Changed by | Holder |
 | --- | --- | --- | --- | --- |
-| `admin` | Oracle | `configureAssets`, `setAssetThresholds`, `adminSetPrice`, `setMaxPriceAge`, `setAssetMaxPriceAge`, `setAnchorWindow`, `setKeeper`, `pauseAssets`, `transferAdmin` | `transferAdmin`, then `acceptAdmin` | **Oracle Safe** (D13: or an OZ timelock whose proposer is the Oracle Safe). Kept separate from `MS_OPS` so a compromise of one does not give the other's powers |
-| `keeper` | Oracle | `keeperPushPrices`, `pauseAssets` | `setKeeper` from the oracle admin (instant) | **Keeper key** (KMS); D14 (preferred): a keeper Safe with a Zodiac Roles module, so several KMS keys can push and none can pause |
+| `admin` | Oracle | `configureAssets`, `setAssetThresholds`, `adminSetPrice`, `setMaxPriceAge`, `setAssetMaxPriceAge`, `setAnchorWindow`, `setKeeper`, `pauseAssets`, `transferAdmin` | `transferAdmin`, then `acceptAdmin` | **Oracle Safe** (D13: a plain Safe, as on BSC; no timelock at launch). Kept separate from `MS_OPS` so a compromise of one does not give the other's powers |
+| `keeper` | Oracle | `keeperPushPrices`, `pauseAssets` | `setKeeper` from the oracle admin (instant) | **Keeper key** in Google Cloud KMS, used only by the keeper (D14) |
 | `admin` | Adapter | `registerBase`, `unregisterBase`, `transferAdmin` | `transferAdmin`, then `acceptAdmin` | **`MS_OPS`**, as part of listing |
 
 **One oracle instance.** One oracle and one adapter handle 500 assets: a 500-asset push measured 3.55M gas (A7). The trade-off is blast radius: one admin and one keeper cover every name.
@@ -525,7 +530,7 @@ The oracle and adapter have no role system. Each slot holds one address, which m
 | A. Safe | None. Hardware wallets, independent calldata checks, alerts on every admin event | — |
 | B. Timelock (proposer: Oracle Safe; canceller: a second Safe) | Nothing lands before the delay; any call can be cancelled | Every `adminSetPrice`, including gaps beyond the breaker and re-seeds after a pause, waits for the delay; those names stay stale longer. Emergency `pauseAssets` needs an instant holder: an on-call role in the keeper Safe (D14) |
 
-**Recommended at launch: option B.** The keeper can't replace the admin for large fixes: a gap beyond the breaker or above +100% reverts as one push, walking the price in steps puts a wrong price live and breaks the keeper's verified-prices rule, and a wiped price can only be re-seeded by `adminSetPrice`. Only P3 (peripheral design) gives fast fixes and a bound together.
+**Decided for launch: option A (D13, 2026-12-01).** The timelock only bounds a compromised Oracle Safe (hardening, High) and makes every gap fix wait. BSC runs a plain 2-of-3 Safe with no timelock. Compromise is mitigated off-chain: signer hygiene, decoded and simulated review, alerts on every admin call. The one argument that could make a timelock a capability is a public, on-chain notice period for depositors and integrators, which off-chain code can't give; revisit if a partner (for example Euler's listing perspectives) requires it. P3 (peripheral design) stays an option for fast and bounded fixes.
 
 ### 2. Stock Euler governance
 
@@ -540,7 +545,7 @@ The oracle and adapter have no role system. Each slot holds one address, which m
 | `setCaps` | Euler's `CapRiskSteward`, driven by the cap steward key | Raise or lower caps within a factor that recharges over time (`MAX_ADJUST_FACTOR`, `CHARGE_INTERVAL`); set IRMs only from Euler's IRM factory |
 | Admin of the governor itself | `MS_OPS`, or Euler's factory's admin timelock (delay ≥ the wildcard delay) | Grant and revoke roles |
 
-Two settings for `MS_OPS`'s own calls (D12):
+Two settings for `MS_OPS`'s own calls (D12). **Launch: instant.** The timelock is hardening (High): it only bounds a compromised `MS_OPS`. The emergency roles and the cap steward stay, since they make tightening and cap raises faster (speed):
 
 | Setting | Effect |
 | --- | --- |
@@ -550,7 +555,7 @@ Two settings for `MS_OPS`'s own calls (D12):
 | Component | How its access is set | Holder |
 | --- | --- | --- |
 | EVK vault (hub, escrow) | `setGovernorAdmin` | Euler's emergency governor (D12) |
-| EulerRouter | `transferGovernance` | `MS_OPS`, or a timelock (recommended: the vault timelock or a router-only one, so only router changes wait; whether Euler's governor can front the router: POP-33). Under a timelock, listings are queued ahead: the asset is configured and seeded first anyway |
+| EulerRouter | `transferGovernance` | `MS_OPS` (no timelock at launch, D12). A router timelock is hardening against a compromised `MS_OPS`; if added later, listings are queued ahead |
 | Euler Earn | `transferOwnership`, `setCurator`, `setIsAllocator` | Owner and curator: `MS_OPS`. The curator can also allocate |
 | Safe | Owners and threshold | As listed above |
 
@@ -594,10 +599,10 @@ Pauses other than the guardian's have no on-chain time limit; they last until re
 
 - **Keeper key:**
   - can move each price by up to the breaker per push and the cumulative cap per window;
-  - as a bare key, can pause **every** asset, wiping all prices and freezing the market. Behind the keeper Safe's push-only Roles (D14, preferred), it can't pause at all;
+  - as a bare key, can pause **every** asset, wiping all prices and freezing the market. The key lives in Google Cloud KMS, used only by the keeper (D14); a stolen key is replaced with `setKeeper` and prices re-seeded with `adminSetPrice`;
   - is revoked with `setKeeper` from the oracle admin (or removed from the keeper Safe's Roles module, D14);
   - recovery from a full wipe is about 12M gas of `adminSetPrice` calls. Keep the batch pre-built and rehearsed.
-- **Oracle Safe signers:** can set any price instantly (D13 option A), or queue changes that the canceller can stop (option B).
+- **Oracle Safe signers:** can set any price instantly (D13: a plain Safe, no timelock at launch).
 - **`MS_OPS` signers:** can do anything to the hubs, escrows, router, adapter and Earn: change any LTV or cap, liquidate accounts by cutting liquidation LTVs, repoint any price route, install a hook that blocks withdrawals, or change rates and fees. Instantly, or after the timelock delay if D12 is timelocked.
 - **Emergency key:** can freeze caps, lower borrow LTVs or disable vaults. That is a denial of service, not a theft; `MS_OPS` revokes the role and restores settings.
 - **Cap steward key:** can raise caps by the steward's factor per charge interval. Bounded; `MS_OPS` revokes it.
@@ -695,44 +700,45 @@ There is no on-chain notice period unless D12 is timelocked, in which case each 
 
 | Phase | Scope | Gate to next phase |
 | --- | --- | --- |
-| 0 | Keeper extended from BSC (multiplier and stock-price gates, per-issuer rules, chunking): **prototyped** on an Arbitrum fork against the real xStocks contracts (KEEP-2 to KEEP-22); remaining keeper work: milestone D. Fork test that a third party can liquidate through Enso (liquidate, unwrap, sell, repay): POP-70. EVK harness and Arbitrum fork tests of stale-price and cap behaviour: POP-33. Earn accepting the hubs, 300+ LTV entries in one hub, and the `ProtocolConfig` values are checked (`test-peripheral/fork/EulerForkChecks.t.sol`). (A real xStocks multiplier change through the router and adapter already passes: `eval/fork/`) | All pass; issuer questions answered; exit route confirmed per name |
-| 1 (~100 assets) | Prime hub plus 3 band hubs; both Earn vaults | Check script passes; alerts live |
+| 0 | Keeper extended from BSC (multiplier and stock-price gates, per-issuer rules, chunking): **prototyped** on an Arbitrum fork against the real xStocks contracts (KEEP-2 to KEEP-22); remaining keeper work: POP-77. Fork test that a third party can liquidate through Enso (liquidate, unwrap, sell, repay): POP-70. EVK harness and Arbitrum fork tests of stale-price and cap behaviour: POP-33. Earn accepting the hubs, 300+ LTV entries in one hub, and the `ProtocolConfig` values are checked (`test-peripheral/fork/EulerForkChecks.t.sol`). (A real xStocks multiplier change through the router and adapter already passes: `eval/fork/`) | All pass; issuer questions answered; exit route confirmed per name |
+| 1 (Reality names; count and caps TBD) | Prime hub plus 3 band hubs; both Earn vaults | Check script passes; alerts live; Reality exit route confirmed (POP-70) |
 | 2 (→ 500 assets) | More names; more hubs per band if needed | — |
 
 ## Decisions
 
-The peripheral design overrides D5, D6, D8 and D13–D17. D19 (which peripheral contracts to build, and when) is recommended in `docs/Overview.md` and open (POP-50); launching this design means building none at first.
+The peripheral design overrides D5, D6, D8 and D13–D17. **D19 (decided 2026-12-01): zero Poppie contracts at launch; then the capability contracts; the hardening contracts maybe, eventually** (`docs/Overview.md`, POP-50). D16–D18 and the data vendors are operational decisions, on hold (POP-43, POP-55, POP-84).
 
 | ID | Decision | Status |
 | --- | --- | --- |
 | D1 | Closed markets | Decided: one rule (push when a reliable price exists, else stale) |
 | D2 | Revenue model | Interest fee, rate floor, Earn fees; Euler's `ProtocolConfig` share is 0% on Arbitrum today; every hub needs a fee receiver |
 | D3 | Unmodified OZ `ERC4626` wrappers | Only where the issuer has none |
-| D4 | Cash-dividend issuers | Decided: not at launch |
-| D5 | Listing | Decided: by `MS_OPS`; instant, or queued ahead if the router is behind a timelock (recommended, `docs/Overview.md`) |
+| D4 | Cash-dividend issuers | Decided: not at launch, where dividends land in the holder's balance or the escrow. Amended 2026-12-01: Reality's dividends are paid outside the escrow to the depositor (withheld until Merkl supports Poppie's escrows, RE-9), so Reality is listable; this needs depositor disclosure |
+| D5 | Listing | Decided: by `MS_OPS`, instant (no router timelock at launch, D12) |
 | D6 | `adminSetPrice` | Decided: Oracle Safe only, with an on-call signer rota |
 | D7 | Oracle instances | Decided: one |
 | D8 | Issuer pause windows | Decided: off-chain. App and SDK block deposit and withdraw during published windows; the issuer's on-chain pause enforces; the keeper skips paused names and pages on the second run |
-| D9 | Liquidations | Decided: no onboarding with any issuer (legal), and no Poppie-run liquidator at launch. Liquidations are left to third parties, who can reach Backed's inventory through Enso, 0x or CoW without onboarding. Thin liquidity is managed with caps, discounts, buffers and the reserve (see "Thin liquidity and liquidations") |
-| D10 | Reality rTokens | Open: POP-72 |
+| D9 | Liquidations | Decided: no onboarding with any issuer (legal), and no Poppie-run liquidator at launch. Liquidations are left to third parties, who can reach Backed's inventory through Enso, 0x or CoW without onboarding. Thin liquidity is managed with caps, discounts, buffers and the reserve (see "Thin liquidity and liquidations") | **Under review for Reality (POP-70):** an atomic Reality redemption needs Reality to register the liquidator in its ID registry (RE-10).
+| D10 | Reality rTokens | **Decided 2026-12-01: primary launch issuer.** The listing rule in `docs/issuerResearch/Reality.md` applies. Exit route, caps and Reality's answers: POP-70 |
 | D11 | Second price source | Decided: blocking gates. The stock price must agree with an independent source before the multiplier is applied, and the multiplier must agree with the issuer's API. Either failing skips the name and alerts. Fails closed without fresh data. BSC's check is alert-only. See "Price sources and cross-check". Vendors: POP-84 |
-| D12 | Vault governance | Open: POP-50 |
-| D13 | Oracle admin | Open: POP-50. Recommended at launch: option B (timelock, second Safe as canceller); P3 later if gap frequency warrants it |
-| D14 | Keeper slot | Open: POP-50. Preferred: a keeper Safe with Zodiac Roles allowing keeper keys only `keeperPushPrices` (needs a keeper change, KEEP-21) |
-| D15 | Hub hook slot | Open: POP-50 |
-| D16 | Origination fee | Open: POP-33 |
-| D17 | Sanctions | Open: POP-55 |
-| D18 | Risk appetite | Open: POP-43 |
+| D12 | Vault governance | Decided for launch: `GovernorAccessControlEmergency` with `MS_OPS` instant (no timelock; hardening, High), plus the emergency key and the cap steward (speed). Key holders and steward bounds: POP-50 |
+| D13 | Oracle admin | Decided for launch: option A, a plain Oracle Safe as on BSC (no timelock; hardening, High). Revisit only if a timelock is argued to give a capability, such as a notice period a partner requires (POP-50) |
+| D14 | Keeper slot | Decided: one keeper key in Google Cloud KMS, used only by the keeper service. No keeper Safe or Zodiac Roles. A stolen key can pause every price (hardening, Medium), handled off-chain: KMS IAM, alerts, `setKeeper` runbook (POP-77) |
+| D15 | Hub hook slot | Decided: Euler's `HookTargetGuardian` on every hub (speed: a one-key, time-limited borrow and flash-loan pause). P1, if added later, takes over the slot and must keep a guardian pause (POP-50) |
+| D16 | Origination fee | Operational decision, on hold (POP-43) |
+| D17 | Sanctions, account freeze | Operational decision, out of scope for now (POP-55) |
+| D18 | Risk appetite, LTVs, caps | Operational decision, on hold (POP-43) |
+| D19 | Peripheral contracts | Decided 2026-12-01: none at launch; then the capability contracts (P1); the hardening contracts (P3–P5) maybe, eventually. Each item is sorted with the triage rubric in `docs/Overview.md` (POP-50, POP-33) |
 
 ## Known blockers and limitations
 
 Ranked by likely impact. The peripheral design keeps items 1–6, changes 7–9 and replaces 10–13.
 
-1. **No issuer currently has a listable market on Arbitrum.** Open: POP-70.
-2. **Price coverage caps the listable set** (71 Data Streams names; KEEP-4). Open: POP-84.
-3. **xStocks pricing depends on one Backed EOA.** The `multiplierUpdater` is a single key that can set any multiplier instantly; a wrong multiplier changes the equity each wrapper share represents. It is an automated hot key with no on-chain bound on size or notice. The keeper alerts instead of pushing on unexplained changes, but users' wrapper balances already reflect it.
+1. **Reality's exit liquidity.** Reality is the primary launch issuer (D10), but redemption is gated by Reality and the only market is four Uniswap pools of about $190k each. The exit route and caps: POP-70. Reality's controls also need accepting: unverified source, one beacon for every token with no timelock, and a record of early, late and double executions (RE-4, RE-7, RE-13, RE-14). The keeper holds and pages on these (KEEP-24 to KEEP-29); Reality's production keeper gaps: POP-99.
+2. **Price coverage caps the listable set** (Data Streams equity feeds; KEEP-4). Vendor choice is on hold (POP-84).
+3. *(xStocks; not at launch.)* **xStocks pricing depends on one Backed EOA.** The `multiplierUpdater` is a single key that can set any multiplier instantly; a wrong multiplier changes the equity each wrapper share represents. It is an automated hot key with no on-chain bound on size or notice. The keeper alerts instead of pushing on unexplained changes, but users' wrapper balances already reflect it.
 4. **Robinhood keys can burn from any holder and set any multiplier.** Two EOAs can burn tokens from a Poppie escrow; one EOA can set any multiplier instantly, and SOXX's 3:1 split was applied a day early on 2026-11-04, reverted within three hours, and re-applied on 11-05. Burns are accepted as issuer risk and capped; the keeper follows only explained multiplier changes.
-5. **Corporate actions outside the multiplier are discretionary, and wrapper holders must exit first.** Backed handles mergers, spin-offs and delistings case by case, with no committed notice. Payouts do not reach V2 wrapper holders: holders must unwrap. So Poppie must wind a name down, and every position must be closed or liquidated, before Backed's deadline. Open: POP-70.
+5. *(xStocks; not at launch.)* **Corporate actions outside the multiplier are discretionary, and wrapper holders must exit first.** Backed handles mergers, spin-offs and delistings case by case, with no committed notice. Payouts do not reach V2 wrapper holders: holders must unwrap. So Poppie must wind a name down, and every position must be closed or liquidated, before Backed's deadline. Open: POP-70.
 6. ~~**Earn may not accept the hubs**~~ Resolved: a hub from the canonical factory passes `EulerEarnFactory.isStrategyAllowed` on an Arbitrum fork, with or without P1 installed (`test-peripheral/fork/EulerForkChecks.t.sol`). Euler controls the perspective and could change it.
 7. **Gaps beyond the breaker are routine at scale.** Each one leaves a name stale until the Oracle Safe signs `adminSetPrice`, and they cluster at Monday opens and earnings. An on-call signer rota is required (POP-18).
 8. **`MS_OPS` signing load.** It signs every risk change and every corporate action, so fatigue is a real risk. Every batch is reviewed decoded and simulated.
@@ -740,9 +746,9 @@ Ranked by likely impact. The peripheral design keeps items 1–6, changes 7–9 
 10. **`MS_OPS` holds all structural power.** It can repoint routes, install hooks and change rates, instantly unless D12 is timelocked. Users must trust its signers.
 11. **Single keeper address.** Several processes share one key, which needs careful nonce coordination, and a stolen key can pause every asset. The preferred keeper Safe with push-only Roles (D14) fixes both.
 12. **No per-hour or per-account controls on-chain.** Borrowing bursts are bounded only by cap headroom (P1 is the only fix). Accounts can't be frozen. Sanctioned direct callers are blocked only by the issuer tokens' and USDC's own lists.
-13. **The Oracle Safe is fast or bounded, not both.** As a Safe it is unbounded; behind a timelock (D13 option B, recommended) every gap fix waits for the delay (P3 is the only fix for both).
+13. **The Oracle Safe is fast but unbounded** (D13: a plain Safe, as on BSC). Bounding it (a timelock or P3) is hardening, High, and not planned at launch; the monitor alerts on every admin call (POP-78).
 
-Open items: tracked in Linear, project Euler v2 (Poppie).
+Open items: Linear is the source of truth (project Euler v2). Blockers: POP-70 (go/no-go), POP-84 (data), POP-50, POP-43, POP-55 (decisions), POP-97 (code on origin).
 
 ## Expectations for integrators
 

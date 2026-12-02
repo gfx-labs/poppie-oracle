@@ -10,11 +10,11 @@ USDC lending on Euler V2 (Arbitrum) against tokenized US stocks and ETFs. **Popp
 
 | Who | Can do | Limited by |
 | --- | --- | --- |
-| Price keeper (automated) | Push prices; pause a name's price | The oracle's per-update and per-window move limits. Preferred (D14): keeper keys behind a Safe with Zodiac Roles that allow only price pushes, so a stolen key can't pause any price |
+| Price keeper (automated) | Push prices; pause a name's price | The oracle's per-update and per-window move limits. One key in Google Cloud KMS, used only by the keeper (D14) |
 | Emergency key (on call) | Lower caps and LTVs, or freeze a vault, in seconds | Euler: can only tighten |
 | Cap steward key (automated) | Routine cap changes | Euler: a bounded step per interval |
-| Oracle multisig | Any price or oracle setting | **Nothing** as a plain Safe; behind a timelock (recommended), every action waits for the delay |
-| Ops multisig | Hubs, LTVs, caps, listings | Its signers; optionally a 1-day delay on loosening, and a router timelock (listings queued ahead) |
+| Oracle multisig | Any price or oracle setting | Its signers: a plain Safe, as on BSC, with alerts on every admin call (D13; no timelock at launch) |
+| Ops multisig | Hubs, LTVs, caps, listings | Its signers; alerts on every change (D12; no timelock at launch) |
 
 **What bounds a loss** is set in advance: supply caps per name and per issuer sized to exit liquidity; borrow caps kept just above current borrowing and raised daily; LTV buffers sized for weekend gaps; blocking price checks; and a loss reserve. Repay and liquidation always stay open.
 
@@ -31,7 +31,7 @@ USDC lending on Euler V2 (Arbitrum) against tokenized US stocks and ETFs. **Popp
 Cons with no zero-contract answer (a peripheral contract solves them):
 
 - **Borrowing bursts are limited only by keeping caps tight**, which means daily cap raises and "cap reached" errors on busy days (P1 solves this).
-- **The oracle multisig is either fast or bounded, not both.** As a plain Safe it can set any price instantly. Behind a timelock (recommended) it is bounded, but every gap fix beyond the breaker and every re-seed waits for the delay, so those names stay stale longer (P3 solves this).
+- **The oracle multisig is fast and unbounded.** As a plain Safe (D13, as on BSC) it can set any price instantly. A timelock or P3 would bound it, but both are hardening and not planned at launch.
 
 Cons that are off-chain only for callers who skip Poppie's app and SDK:
 
@@ -43,7 +43,7 @@ Other:
 
 - No way to freeze, seize or return one account's funds.
 
-Not cons once stock contracts are used: a stolen keeper key wiping every price (keeper Roles allow only pushes, D14), and route overwrites without notice (router timelock).
+Accepted at launch (hardening, handled off-chain): a stolen keeper key can wipe every price (KMS-held key, alerts, `setKeeper` runbook, D14), and `MS_OPS` can overwrite a route without notice (alerts, D12).
 
 ## Costs
 
@@ -52,7 +52,7 @@ Not cons once stock contracts are used: a stolen keeper key wiping every price (
 | New contract audit | None |
 | Engineering | Deployment scripts, keeper extension (prototyped), monitoring; estimate: POP-50 |
 | Running cost | Keeper about 0.00009 ETH per run (71 names) |
-| Operations | Daily cap raises; an on-call rota for oracle fixes, which wait for the timelock; listings queued ahead of the router timelock |
+| Operations | Daily cap raises; an on-call Oracle Safe rota for gap fixes |
 
 ## Main risks
 
@@ -60,7 +60,7 @@ Not cons once stock contracts are used: a stolen keeper key wiping every price (
 2. **Issuer keys** can change multipliers instantly (and at Robinhood, burn tokens). The keeper blocks unexplained changes; per-issuer caps limit the rest.
 3. **Ops multisig** holds all structural power, with no notice period unless a timelock is added, and signs often, so fatigue is a risk.
 
-Open items: tracked in Linear, project Euler v2 (Poppie).
+Open items: tracked in Linear (project Euler v2), which is the source of truth for open work.
 
 ## Rollout
 

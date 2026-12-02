@@ -54,7 +54,7 @@ Read on-chain on 2026-11-04 on Robinhood Chain (chain 4663, Arbitrum Nitro; bloc
 - Token pause, registry pause or a blocklisted escrow: escrow deposits and withdrawals revert. Escrow shares still move, so EVK seizure should still succeed; the liquidator cannot withdraw until the pause ends.
 - Oracle pause flag: transfers continue. The keeper stops pushing.
 
-Open items: tracked in Linear, project Euler v2 (Poppie).
+Open items: tracked in Linear (project Euler v2), which is the source of truth for open work.
 
 **Listing rule for Robinhood [Policy]:**
 

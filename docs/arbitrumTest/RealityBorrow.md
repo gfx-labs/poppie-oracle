@@ -1,6 +1,6 @@
 # Reality rAAPL borrow on Arbitrum One (2026-11-25)
 
-A second collateral on the live test instance, borrowed against and then repaid (`FirstBorrow.md`): Reality's rAAPL, an ERC-8056 token with a static balance whose splits change `uiMultiplier()`. It is priced and escrowed as-is, with no wrapper. The oracle price is AAPL × `uiMultiplier()` (1.0), set by hand, because the v2 keeper supports only xStocks (POP-77). D10 still says not listable; this tests the mechanics only.
+A second collateral on the live test instance, borrowed against and then repaid (`FirstBorrow.md`): Reality's rAAPL, an ERC-8056 token with a static balance whose splits change `uiMultiplier()`. It is priced and escrowed as-is, with no wrapper. The oracle price is AAPL × `uiMultiplier()` (1.0), set by hand, because the v2 keeper supported only xStocks at the time (POP-77; Reality support added 2026-11-30, KEEP-23). D10 still says not listable; this tests the mechanics only.
 
 **Accounts:**
 - Dev wallet `0x3CB68a6762041aA05E762814A8791CA9d98E79A0`: every role, and the lender.
@@ -68,5 +68,5 @@ The repay ran with a stale oracle price, which confirms again that repayment doe
 ## Notes
 
 - **Price staleness:** the rAAPL price goes stale 1 h after the last push. Push by hand with `cast send <oracle> 'keeperPushPrices(address[],uint128[])'`, at AAPL × `uiMultiplier()`, before any borrow, withdraw or liquidation. Repay works while stale.
-- **Splits:** check `uiMultiplier()` before every push. Reality's admin Safe can execute a split before its effective time (RE-2).
+- **Splits:** check `uiMultiplier()` before every push. Reality's admin Safe can execute a split before its effective time (RE-2). The v2 keeper now handles Reality (KEEP-23 to KEEP-29) and lists rAAPL in its Arbitrum assets, but it has not run against this instance; prices here are still pushed by hand. Neither escrow disables `skim` (the instance A escrow has no hook; instance B's P2 predates the `skim` block). Disabling `skim` on these escrows: POP-98.
 - **Dividends:** paid separately in USDT0. Merkl doesn't cover this escrow, so the dividend is withheld for the depositor and the price drops on the ex-date (RE-9). The next AAPL ex-date is around February.

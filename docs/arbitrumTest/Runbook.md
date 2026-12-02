@@ -6,8 +6,7 @@ A small, real-funds test of the zero-contract design on Arbitrum One: the audite
 v2 keeper running locally, and a one-hub Euler lending stack. Production pieces that need cloud or
 decisions (GCP KMS, Safes, Euler Earn, emergency governor, hooks, Pulumi) are replaced or left out.
 
-**Status (2026-11-24):** everything below is rehearsed on a local Arbitrum fork only. Nothing has been
-sent to Arbitrum. The keeper uses a fake Data Streams and an echo second source until real keys arrive.
+**Status (2026-12-01):** two test instances are live on Arbitrum One (`Instances.md`); this runbook was first rehearsed on a local Arbitrum fork. Open items for the instances: POP-98. The keeper still uses a fake Data Streams and an echo second source until real keys arrive.
 
 ## Pieces
 
@@ -189,12 +188,14 @@ Listing: AAPLx wrapper, 20% circuit breaker, 30% cumulative cap. Seeded at AAPL 
 
 - **Second-source safety check disabled:** the echo always agrees with the primary, so the gate checks nothing. Replace it with Alpha Vantage premium or Polygon before trusting any price.
 - **Market hours only:** prices go stale after 1 h of no pushes (weekends, overnight). Borrowing and liquidation then revert, by design.
-- **Run time:** each keeper run spends about 35–55 s walking Backed's whole asset catalogue (`xstocks.API.Statuses`, about 15 pages of about 1–3 s each), out of a 110 s run timeout. It also fetches Data Streams for all 71 names, not just the configured ones. Worth fixing in POP-77.
+- **Run time:** each keeper run spends about 35–55 s walking Backed's whole asset catalogue (`xstocks.API.Statuses`, about 15 pages of about 1–3 s each), out of a 110 s run timeout. It also fetches Data Streams for all 71 names, not just the configured ones. Tracked in POP-77.
 - **First keeper run:** it logs `multiplier_bootstrapped` (ERROR) because there is no keeper state yet. This is expected.
 - **Empty wrappers:** the AAPLx and SPYx V2 wrappers have zero supply on Arbitrum, so our deposit would be the first.
 - **Not production:** EOA admins, no timelocks, Earn, guardian or hooks, and a placeholder IRM. All of this is test-only (POP-50, POP-14, POP-43).
 
 ## External asks
+
+Tracked in Linear: POP-84 (Chainlink, second source, RPC) and POP-70 (Backed / Enso route).
 
 - **Chainlink:**
   - Data Streams username and HMAC secret; a separate dev pair if possible (the BSC stack holds `poppie-chainlink-username` / `-password`).

@@ -26,6 +26,8 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 
 **Status:** no debt. Collateral is escrowed: sub-account 1 holds 0.029012 AAPLx wrapper shares, sub-account 2 holds 0.014050 rAAPL. 5 USDC is lent into the hub. Write-up: `PeripheralDemo.md`.
 
+**Source for verification:** P1–P5 were deployed from the flat `src/peripheral/` layout. Since 2026-11-30 the code lives in `src/peripheral/capability/` (P1, P2, split into modules) and `src/peripheral/hardening/` (P3–P5), which changes compiler metadata. Verify these deployments from commit `f1445d5` or earlier. The deployed P2 has no `skim` block; the rAAPL escrow here doesn't disable `skim`. Open: verification, `skim` on the rAAPL escrows, and the keeper soak are tracked in POP-98.
+
 | Contract | Address | Role holder |
 | --- | --- | --- |
 | PoppieEulerOracle | [0xEb08…6bd2](https://arbiscan.io/address/0xEb08689A09A85874bE9705868245e01f8f9e6bd2) | admin: **P3**; keeper: **P4** |
