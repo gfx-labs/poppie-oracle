@@ -9,7 +9,7 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 
 ## Instance C: v2 (POP-101) — replaces A and B
 
-**Status:** live since 2026-12-03 (commit `e31643a`). Addresses are in `deployments/arbitrum.json` as `C-v2`; the key ones are the oracle [0x9F9C…d3A2](https://arbiscan.io/address/0x9F9C71aDf39Fa22d588011e8f664A6Cefb7Cd3A2), the USDC hub [0x1296…F9Ec](https://arbiscan.io/address/0x1296b5d145CC0F54C23896F37570D477e22EF9Ec), P1 [0x24D6…cd11](https://arbiscan.io/address/0x24D6feb47CDb9b4f177c0C3c351941dC2c0Bcd11) and P2 [0x8EBB…C75b](https://arbiscan.io/address/0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b). Seed prices are the 2026-12-03 closing prices. The keeper holds 0.0055 ETH, about 50 pushes; top it up toward 0.02. Not yet verified on Arbiscan. The lite UI (liteUi `v2` branch, `admin/`, POP-103) and the keeper (`oracleSystem/scripts/v2/local/arb-keeper-c.sh`, POP-104) read the addresses from the registry, and the lite UI (liteUi `v2` branch, `admin/`, POP-103) and the keeper (`oracleSystem/scripts/v2/local/arb-keeper-c.sh`, POP-104) read them from there.
+**Status:** live since 2026-12-03 (commit `e31643a`). Addresses are in `deployments/arbitrum.json` as `C-v2`; the key ones are the oracle [0x9F9C…d3A2](https://arbiscan.io/address/0x9F9C71aDf39Fa22d588011e8f664A6Cefb7Cd3A2), the USDC hub [0x1296…F9Ec](https://arbiscan.io/address/0x1296b5d145CC0F54C23896F37570D477e22EF9Ec), P1 [0x24D6…cd11](https://arbiscan.io/address/0x24D6feb47CDb9b4f177c0C3c351941dC2c0Bcd11) and P2 [0x8EBB…C75b](https://arbiscan.io/address/0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b). Seed prices are the 2026-12-03 closing prices. The keeper holds 0.014 ETH. Verified on Arbiscan, including P1 and P2 (the factory-created vaults and IRM are matched automatically). The lite UI (liteUi `v2` branch, `admin/`, POP-103) and the keeper (`oracleSystem/scripts/v2/local/arb-keeper-c.sh`, POP-104) read the addresses from the registry, and the lite UI (liteUi `v2` branch, `admin/`, POP-103) and the keeper (`oracleSystem/scripts/v2/local/arb-keeper-c.sh`, POP-104) read them from there.
 
 **Design:**
 - Audited oracle and adapter; stock Euler.
@@ -35,13 +35,14 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 | `script/arbitrum/deploy-c.sh` | Deploy and list. Seed prices come from `seed-prices.py`, which reads Data Streams and checks each feed against the Candlestick API |
 | `script/arbitrum/c-cycle.sh` | One user cycle: supply, escrow, borrow with the fee leg, repay, unwind. Plus checks that FeeShort, AllCash and SkimDisabled block what they should |
 | `script/arbitrum/sunset-ab.sh` | Recover A/B funds and sunset both instances |
+| `script/arbitrum/verify.sh` | Verify every contract from the deploy broadcasts on Arbiscan; `deploy-c.sh` runs it after a live deploy |
 | `script/arbitrum/state.sh A\|B\|C` | Read-only snapshot of an instance |
 
 **Live sequence (human: on-chain writes):**
 1. `MODE=live script/arbitrum/sunset-ab.sh` (POP-102).
 2. `MODE=live script/arbitrum/deploy-c.sh`. 233 transactions, about 44M gas, about 0.001 ETH. Run it in market hours, so the seed prices are current.
 3. Fund the keeper `0xf9E5aD9959547864bD490b849D5c312C243F3064` with at least 0.02 ETH; it refuses to push below 0.005. Then run `oracleSystem/scripts/v2/local/arb-keeper-c.sh` with `RPC=https://arb1.arbitrum.io/rpc` (Reality log scans) and `LOOP=1`.
-4. Verify on Arbiscan. In liteUi `admin/`, run `node scripts/sync-deployment.mjs`, then commit; deploy the Fly app.
+4. Verification runs automatically at the end of a live `deploy-c.sh`; re-run `script/arbitrum/verify.sh` if it reports a failure. In liteUi `admin/`, run `node scripts/sync-deployment.mjs`, then commit; deploy the Fly app.
 5. Optional smoke test: `MODE=live script/arbitrum/c-cycle.sh`.
 
 ## Instance A: zero-contract (2026-11-25, commit `656bbda`)

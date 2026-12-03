@@ -7,6 +7,7 @@
 #   KEEPER       oracle keeper (default: address of KEEPER_PRIVATE_KEY in ../oracleSystem/.env)
 #   PRICES_FILE  {"<ticker>": "<price18>"} (default: read live now by script/arbitrum/seed-prices.py)
 #   MAX_PRICE_AGE (default 86400: test-only, the v8 feeds price regular hours only)
+#   VERIFY       MODE=live: verify on Arbiscan afterwards (default 1; script/arbitrum/verify.sh)
 # Output: $LOGS/instance-c.json; MODE=live also writes it into deployments/arbitrum.json as "C-v2".
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -84,5 +85,10 @@ if mode == "live":
     print("wrote deployments/arbitrum.json C-v2")
 print(f"wrote {logs}/instance-c.json")
 EOF
+if [ "$MODE" = live ] && [ "${VERIFY:-1}" = 1 ]; then
+  log "verify on Arbiscan"
+  sleep 20 # let the explorer index the new contracts
+  script/arbitrum/verify.sh || echo "verification incomplete: re-run script/arbitrum/verify.sh"
+fi
 [ "${KEEP_ANVIL:-0}" = 1 ] && [ "$MODE" = fork ] && echo "anvil fork left running: $R (pid $APID)"
 exit 0
