@@ -26,7 +26,14 @@
       "deployedAt": "2026-11-25",
       "commit": "656bbda",
       "status": "idle: no debt, no collateral (moved to instance B 2026-11-26); hub empty",
-      "roles": {"oracleAdmin": "devWallet", "oracleKeeper": "devWallet", "adapterAdmin": "devWallet", "routerGovernor": "devWallet", "vaultGovernor": "devWallet", "interestFeeReceiver": "devWallet"},
+      "roles": {
+        "oracleAdmin": "devWallet",
+        "oracleKeeper": "devWallet",
+        "adapterAdmin": "devWallet",
+        "routerGovernor": "devWallet",
+        "vaultGovernor": "devWallet",
+        "interestFeeReceiver": "devWallet"
+      },
       "oracle": "0x4651d9C39786fd9e1e0801B5B4a7F4713B410177",
       "adapter": "0xE2cCa96ccF150Edd6c64e6963913fBa8804FFbAb",
       "usdcUsdOracle": "0x304f2DBbdf3c1f85813a376aB1CD131Dc362Fa3A",
@@ -37,7 +44,10 @@
         "aaplxWrapperV2": "0x3b305f7fE4234f3B787a7c725F13FCB0D4806b4F",
         "rAAPL": "0x20f2e3AbB5FDdc26B15D4EcED00D7182E2626d1b"
       },
-      "docs": ["docs/arbitrumTest/FirstBorrow.md", "docs/arbitrumTest/RealityBorrow.md"]
+      "docs": [
+        "docs/arbitrumTest/FirstBorrow.md",
+        "docs/arbitrumTest/RealityBorrow.md"
+      ]
     },
     "B-peripheral": {
       "design": "peripheral: audited oracle + adapter, stock Euler, P1-P5 in the role slots; EOA behind every P-contract role",
@@ -45,22 +55,84 @@
       "commit": "b86cbf3",
       "status": "no debt; collateral escrowed (sub1 0.029012 AAPLx wrapper shares, sub2 0.014050 rAAPL); 5 USDC lent",
       "roles": {
-        "oracleAdmin": "P3", "oracleKeeper": "P4", "routerGovernor": "P5", "hubHook": "P1", "escrowHook": "P2",
-        "adapterAdmin": "devWallet", "vaultGovernor": "devWallet", "interestFeeReceiver": "devWallet",
+        "oracleAdmin": "P3",
+        "oracleKeeper": "P4",
+        "routerGovernor": "P5",
+        "hubHook": "P1",
+        "escrowHook": "P2",
+        "adapterAdmin": "devWallet",
+        "vaultGovernor": "devWallet",
+        "interestFeeReceiver": "devWallet",
         "originationFeeReceiver": "okuAgent",
-        "P1": {"owner": "devWallet", "guardian": "devWallet", "denylister": "devWallet"},
-        "P2": {"owner": "devWallet", "guardian": "devWallet", "scheduler": "devWallet", "denylister": "devWallet", "group": "0x0000000000000000000000000000000000000001"},
-        "P3": {"safe": "devWallet", "secondSafe": "devWallet", "guardian": "devWallet", "backupKeeper": "devWallet"},
-        "P4": {"admin": "devWallet", "guardian": "devWallet", "keepers": ["devWallet"]},
-        "P5": {"opsSafe": "devWallet", "timelock": "devWallet"}
+        "P1": {
+          "owner": "devWallet",
+          "guardian": "devWallet",
+          "denylister": "devWallet"
+        },
+        "P2": {
+          "owner": "devWallet",
+          "guardian": "devWallet",
+          "scheduler": "devWallet",
+          "denylister": "devWallet",
+          "group": "0x0000000000000000000000000000000000000001"
+        },
+        "P3": {
+          "safe": "devWallet",
+          "secondSafe": "devWallet",
+          "guardian": "devWallet",
+          "backupKeeper": "devWallet"
+        },
+        "P4": {
+          "admin": "devWallet",
+          "guardian": "devWallet",
+          "keepers": [
+            "devWallet"
+          ]
+        },
+        "P5": {
+          "opsSafe": "devWallet",
+          "timelock": "devWallet"
+        }
       },
       "params": {
-        "P1": {"maxFeeBps": 100, "feeBps": 50, "limitUsdc6": 3000000, "limitWindowSec": 3600, "flash": "off", "maxPauseSec": 86400, "hookOps": 20579},
-        "P2": {"maxWindowSec": 3600, "maxWindowsPerDay": 3, "maxPauseSec": 86400, "hookOps": 63},
-        "P3": {"bandBps": 500, "delaySec": 600, "longDelaySec": 1800},
-        "P4": {"pausesPerWindow": 1, "windowSec": 3600},
-        "oracle": {"maxPriceAge": 3600, "anchorWindow": 86400, "breakerBps": 2000, "cumCapBps": 3000},
-        "hub": {"supplyCapUsdc": 100, "borrowCapUsdc": 50, "borrowLtv": 5000, "liqLtv": 6000, "maxLiqDiscountBps": 1500, "interestFeeBps": 1000}
+        "P1": {
+          "maxFeeBps": 100,
+          "feeBps": 50,
+          "limitUsdc6": 3000000,
+          "limitWindowSec": 3600,
+          "flash": "off",
+          "maxPauseSec": 86400,
+          "hookOps": 20579
+        },
+        "P2": {
+          "maxWindowSec": 3600,
+          "maxWindowsPerDay": 3,
+          "maxPauseSec": 86400,
+          "hookOps": 63
+        },
+        "P3": {
+          "bandBps": 500,
+          "delaySec": 600,
+          "longDelaySec": 1800
+        },
+        "P4": {
+          "pausesPerWindow": 1,
+          "windowSec": 3600
+        },
+        "oracle": {
+          "maxPriceAge": 3600,
+          "anchorWindow": 86400,
+          "breakerBps": 2000,
+          "cumCapBps": 3000
+        },
+        "hub": {
+          "supplyCapUsdc": 100,
+          "borrowCapUsdc": 50,
+          "borrowLtv": 5000,
+          "liqLtv": 6000,
+          "maxLiqDiscountBps": 1500,
+          "interestFeeBps": 1000
+        }
       },
       "oracle": "0xEb08689A09A85874bE9705868245e01f8f9e6bd2",
       "adapter": "0x7af35968F2aD50C71A606D73EB4e58BA5FdD13e3",
@@ -77,7 +149,298 @@
       "P3_OracleAdminGuard": "0x7759B9f207Caaf8a2549017d7AE7646cD99b398a",
       "P4_KeeperForwarder": "0xF145f3bDa778B0D71a56b664Cd7f402a1f575865",
       "P5_RouterGovernor": "0xa640f25957AAdab2C5F3Cf5F98c5bc76e16dAD16",
-      "docs": ["docs/arbitrumTest/PeripheralDemo.md"]
+      "docs": [
+        "docs/arbitrumTest/PeripheralDemo.md"
+      ]
+    },
+    "C-v2": {
+      "design": "v2: audited oracle + adapter, stock Euler, P1 HubGuard on the hub, P2 EscrowGuard on every escrow (role-based, fa022f1+); no P3-P5 (D19)",
+      "deployedAt": "2026-12-03",
+      "deployBlock": 529909654,
+      "commit": "e31643a",
+      "mode": "live",
+      "status": "active",
+      "roles": {
+        "oracleAdmin": "devWallet",
+        "oracleKeeper": "0xf9E5aD9959547864bD490b849D5c312C243F3064",
+        "adapterAdmin": "devWallet",
+        "routerGovernor": "devWallet",
+        "vaultGovernor": "devWallet",
+        "interestFeeReceiver": "devWallet",
+        "originationFeeReceiver": "okuAgent",
+        "P1": {
+          "DEFAULT_ADMIN_ROLE": "devWallet",
+          "GUARDIAN_ROLE": "devWallet",
+          "DENYLISTER_ROLE": "devWallet"
+        },
+        "P2": {
+          "DEFAULT_ADMIN_ROLE": "devWallet",
+          "GUARDIAN_ROLE": "devWallet",
+          "SCHEDULER_ROLE": "devWallet",
+          "DENYLISTER_ROLE": "devWallet",
+          "groups": {
+            "backed": "0x0000000000000000000000000000000000000001",
+            "reality": "0x0000000000000000000000000000000000000002"
+          }
+        }
+      },
+      "params": {
+        "P1": {
+          "maxFeeBps": 100,
+          "feeBps": 50,
+          "limitUsdc6": 10000000,
+          "limitWindowSec": 3600,
+          "flash": "off",
+          "maxPauseSec": 86400,
+          "hookOps": 20579
+        },
+        "P2": {
+          "maxWindowSec": 3600,
+          "maxWindowsPerDay": 3,
+          "maxPauseSec": 86400,
+          "hookOps": 63,
+          "skimDisabled": "all escrows"
+        },
+        "oracle": {
+          "maxPriceAge": 86400,
+          "anchorWindow": 86400,
+          "breakerBps": 2000,
+          "cumCapBps": 3000
+        },
+        "hub": {
+          "supplyCapUsdc": 1000,
+          "borrowCapUsdc": 500,
+          "borrowLtv": 5000,
+          "liqLtv": 6000,
+          "maxLiqDiscountBps": 1500,
+          "interestFeeBps": 1000
+        },
+        "escrow": {
+          "supplyCapTokens": 10
+        }
+      },
+      "oracle": "0x9F9C71aDf39Fa22d588011e8f664A6Cefb7Cd3A2",
+      "adapter": "0x4898cBF068FaFaD51aE192A398f7E152F7DabeD8",
+      "escrows": {
+        "AAPLx": "0x234aE414Aeb2c926B758742BAe71D03f04dF0F4D",
+        "NVDAx": "0x3f85Bb7b3eAb9a454B55331b2C1ef4F6C022cb08",
+        "SPYx": "0x82E79710eAdbe6E8fa9780083968a17503Ea7d97",
+        "QQQx": "0x4F38bD982a0dCB9bD3F215909495B802Bbd48e0E",
+        "TSLAx": "0xd90e37FE54581DD1e2D9c2F4A26ae9285A00238f",
+        "rAAPL": "0x6D6Eca68b2FaAa5E94138743fA6A64C8BAF38744",
+        "rNVDA": "0x01593F795c71095B51276233Fb458E027Ec708A1",
+        "rSPY": "0x2DB1F730B33E0D1f22283e457F3d8Dc9c209BEA7",
+        "rQQQ": "0x7665acf818567a1Ba45DB6306bdb7d82aCB83d01",
+        "rTSLA": "0xac0f2D7ce29c378359CF049233502920040E595A",
+        "rMETA": "0x56B1eD68479d6e0B8456B51e2fb53ea2018c8565",
+        "rAMZN": "0xD1700706ACf5934c6b30BbFbb3b932e702B8dD16",
+        "rMSFT": "0x0a6D16EFf749Fb034435b9e4A2c3F47BDEa274f4",
+        "rGOOGL": "0xFD41cc8Fe26cED4EdF06416CA19A1801C28dE749",
+        "rCOIN": "0x118408D836e64097aeDD0E562b2d8Ccc066515f2",
+        "rCRCL": "0xf9d98cB3799A68A1a65dC5824e09d0E5Cf169aE2",
+        "rNFLX": "0x4f392b1102fdc50B84975D792BbD1314fb095c61",
+        "rORCL": "0x47548Bc306145b72C943b89972Cb34A242EBcB2c",
+        "rINTC": "0xfCc0b1cf44EDDea034A77d6F7A89d6dd100414D1",
+        "rHOOD": "0xfF29018A4828043E42a4bDB2E53C925e1ed3A8ea",
+        "rMSTR": "0xd32F66C6e54AC1F554276339e43F07afbEDd71f9"
+      },
+      "collateral": [
+        {
+          "symbol": "AAPLx",
+          "ticker": "AAPL",
+          "issuer": "backed",
+          "asset": "0x943BF64D566c32A2Bcd41AC92FB63C111cC9De8f",
+          "token": "0x9d275685dC284C8eB1C79f6ABA7a63Dc75ec890a",
+          "feedV8": "0x0008e64e9538dea4c50f9a8203d2c8993b6f3756da73cabafbb204637310c450",
+          "escrow": "0x234aE414Aeb2c926B758742BAe71D03f04dF0F4D"
+        },
+        {
+          "symbol": "NVDAx",
+          "ticker": "NVDA",
+          "issuer": "backed",
+          "asset": "0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5",
+          "token": "0xc845b2894dBddd03858fd2D643B4eF725fE0849d",
+          "feedV8": "0x0008adc184847ba8d17f0030c15e78f61b83eda2e190f30346c4ea3babed647d",
+          "escrow": "0x3f85Bb7b3eAb9a454B55331b2C1ef4F6C022cb08"
+        },
+        {
+          "symbol": "SPYx",
+          "ticker": "SPY",
+          "issuer": "backed",
+          "asset": "0xE7E553Cd128F0011777323A0b44a7b96EA1CB540",
+          "token": "0x90A2a4c76b5D8c0bc892A69EA28Aa775a8f2dD48",
+          "feedV8": "0x00081025c627b3392ee8bfeb1dbd1297382cbf2dadc30aeedacb3278a9f0b21f",
+          "escrow": "0x82E79710eAdbe6E8fa9780083968a17503Ea7d97"
+        },
+        {
+          "symbol": "QQQx",
+          "ticker": "QQQ",
+          "issuer": "backed",
+          "asset": "0x4C1AE29c159838fC1b224636E28E086EB69101f7",
+          "token": "0xa753A7395cAe905Cd615Da0B82A53E0560f250af",
+          "feedV8": "0x0008707410e2c111fb0e80cab2fa004b215eea2d95b106e700243f9ebcc8fbd9",
+          "escrow": "0x4F38bD982a0dCB9bD3F215909495B802Bbd48e0E"
+        },
+        {
+          "symbol": "TSLAx",
+          "ticker": "TSLA",
+          "issuer": "backed",
+          "asset": "0xc3FdBe3A68EE5dE461D30415a8165cf9Aefe1171",
+          "token": "0x8aD3c73F833d3F9A523aB01476625F269aEB7Cf0",
+          "feedV8": "0x00084edc844a6f88449c59c8cfcdb2225799a2330503472cb0bc4f9369a717fa",
+          "escrow": "0xd90e37FE54581DD1e2D9c2F4A26ae9285A00238f"
+        },
+        {
+          "symbol": "rAAPL",
+          "ticker": "AAPL",
+          "issuer": "reality",
+          "asset": "0xaBa5e0C80e9f58E391214689fB342049C0d31892",
+          "token": "0xaBa5e0C80e9f58E391214689fB342049C0d31892",
+          "feedV8": "0x0008e64e9538dea4c50f9a8203d2c8993b6f3756da73cabafbb204637310c450",
+          "escrow": "0x6D6Eca68b2FaAa5E94138743fA6A64C8BAF38744"
+        },
+        {
+          "symbol": "rNVDA",
+          "ticker": "NVDA",
+          "issuer": "reality",
+          "asset": "0x0a85b6EBe3C150A1979a65656E304033D62b1E12",
+          "token": "0x0a85b6EBe3C150A1979a65656E304033D62b1E12",
+          "feedV8": "0x0008adc184847ba8d17f0030c15e78f61b83eda2e190f30346c4ea3babed647d",
+          "escrow": "0x01593F795c71095B51276233Fb458E027Ec708A1"
+        },
+        {
+          "symbol": "rSPY",
+          "ticker": "SPY",
+          "issuer": "reality",
+          "asset": "0x9a0fda21276F245b89d2B7f1120F42e4466b1cb5",
+          "token": "0x9a0fda21276F245b89d2B7f1120F42e4466b1cb5",
+          "feedV8": "0x00081025c627b3392ee8bfeb1dbd1297382cbf2dadc30aeedacb3278a9f0b21f",
+          "escrow": "0x2DB1F730B33E0D1f22283e457F3d8Dc9c209BEA7"
+        },
+        {
+          "symbol": "rQQQ",
+          "ticker": "QQQ",
+          "issuer": "reality",
+          "asset": "0x6760E0064Eee21c89C21F6C00b752E37CB1cD6De",
+          "token": "0x6760E0064Eee21c89C21F6C00b752E37CB1cD6De",
+          "feedV8": "0x0008707410e2c111fb0e80cab2fa004b215eea2d95b106e700243f9ebcc8fbd9",
+          "escrow": "0x7665acf818567a1Ba45DB6306bdb7d82aCB83d01"
+        },
+        {
+          "symbol": "rTSLA",
+          "ticker": "TSLA",
+          "issuer": "reality",
+          "asset": "0xf912911C9c8D5131929c758e66e6dc54e65cF3ba",
+          "token": "0xf912911C9c8D5131929c758e66e6dc54e65cF3ba",
+          "feedV8": "0x00084edc844a6f88449c59c8cfcdb2225799a2330503472cb0bc4f9369a717fa",
+          "escrow": "0xac0f2D7ce29c378359CF049233502920040E595A"
+        },
+        {
+          "symbol": "rMETA",
+          "ticker": "META",
+          "issuer": "reality",
+          "asset": "0xB65f3005aB2aEede3707F56223C7c45f68cca008",
+          "token": "0xB65f3005aB2aEede3707F56223C7c45f68cca008",
+          "feedV8": "0x00088422d6a0bd0e30f82246e9ad7354da6b6ebfde4c413938009734c291825c",
+          "escrow": "0x56B1eD68479d6e0B8456B51e2fb53ea2018c8565"
+        },
+        {
+          "symbol": "rAMZN",
+          "ticker": "AMZN",
+          "issuer": "reality",
+          "asset": "0xfba9E358F9AD443236155E5C67f2aADe032Db7A1",
+          "token": "0xfba9E358F9AD443236155E5C67f2aADe032Db7A1",
+          "feedV8": "0x0008fdc9c3ba3f3a8f44424d7e1d9f56ca47510fe942985b41622f7314bedd8b",
+          "escrow": "0xD1700706ACf5934c6b30BbFbb3b932e702B8dD16"
+        },
+        {
+          "symbol": "rMSFT",
+          "ticker": "MSFT",
+          "issuer": "reality",
+          "asset": "0xdA7c9549E87D4F96585701970AcDCc90E8d35024",
+          "token": "0xdA7c9549E87D4F96585701970AcDCc90E8d35024",
+          "feedV8": "0x00085fe74e859b8c948f8cb161533d54e50982e27474f4d1537caa5bc7e943a2",
+          "escrow": "0x0a6D16EFf749Fb034435b9e4A2c3F47BDEa274f4"
+        },
+        {
+          "symbol": "rGOOGL",
+          "ticker": "GOOGL",
+          "issuer": "reality",
+          "asset": "0xcA1942EdEB697A85AF98eF8C74C4910fe9587afB",
+          "token": "0xcA1942EdEB697A85AF98eF8C74C4910fe9587afB",
+          "feedV8": "0x00081e842c78eee5a521e7c876e749715e980f07349f9edf868fe1078403d6b1",
+          "escrow": "0xFD41cc8Fe26cED4EdF06416CA19A1801C28dE749"
+        },
+        {
+          "symbol": "rCOIN",
+          "ticker": "COIN",
+          "issuer": "reality",
+          "asset": "0x412Ab56d122343dE6ABeaCceC646699BacD85601",
+          "token": "0x412Ab56d122343dE6ABeaCceC646699BacD85601",
+          "feedV8": "0x000807d210856cc2783978eb01ba478aa6ae15b7bad433e3a10e9c343421cc49",
+          "escrow": "0x118408D836e64097aeDD0E562b2d8Ccc066515f2"
+        },
+        {
+          "symbol": "rCRCL",
+          "ticker": "CRCL",
+          "issuer": "reality",
+          "asset": "0x861A85a78C371bc0A02675bbe00a4cbC0826b421",
+          "token": "0x861A85a78C371bc0A02675bbe00a4cbC0826b421",
+          "feedV8": "0x00085c75b99cce998b2b3f606d931aedf20cc60f3f25de30afb4afc8537e29c5",
+          "escrow": "0xf9d98cB3799A68A1a65dC5824e09d0E5Cf169aE2"
+        },
+        {
+          "symbol": "rNFLX",
+          "ticker": "NFLX",
+          "issuer": "reality",
+          "asset": "0xBe77F3aF2bBf537DEFC7E3F946FFC417BB73C540",
+          "token": "0xBe77F3aF2bBf537DEFC7E3F946FFC417BB73C540",
+          "feedV8": "0x0008e9aa2aebbb1aa92cfa0494db3e0451859a97ed94edabdcb7a09d384c8a06",
+          "escrow": "0x4f392b1102fdc50B84975D792BbD1314fb095c61"
+        },
+        {
+          "symbol": "rORCL",
+          "ticker": "ORCL",
+          "issuer": "reality",
+          "asset": "0x6b45804a1996365f774E87da6FA2DEBF1EB026aB",
+          "token": "0x6b45804a1996365f774E87da6FA2DEBF1EB026aB",
+          "feedV8": "0x0008b4f42581c59c260a35bda25e886060f282a5ff64ca241787eaf1a96dc0c0",
+          "escrow": "0x47548Bc306145b72C943b89972Cb34A242EBcB2c"
+        },
+        {
+          "symbol": "rINTC",
+          "ticker": "INTC",
+          "issuer": "reality",
+          "asset": "0xaFA43b4bAdFD062F5F1891A398A0579c904Da776",
+          "token": "0xaFA43b4bAdFD062F5F1891A398A0579c904Da776",
+          "feedV8": "0x0008824be780804b30acdbb2882c2b69492c9cb08b9fa76ebf878d0770574ffe",
+          "escrow": "0xfCc0b1cf44EDDea034A77d6F7A89d6dd100414D1"
+        },
+        {
+          "symbol": "rHOOD",
+          "ticker": "HOOD",
+          "issuer": "reality",
+          "asset": "0x485cb1ED5662a911EbA7f8547EB9E253cF43b8aE",
+          "token": "0x485cb1ED5662a911EbA7f8547EB9E253cF43b8aE",
+          "feedV8": "0x00088cf407215dc12239f90b6b4837571aca4939a65cfa564a50af23f48aef37",
+          "escrow": "0xfF29018A4828043E42a4bDB2E53C925e1ed3A8ea"
+        },
+        {
+          "symbol": "rMSTR",
+          "ticker": "MSTR",
+          "issuer": "reality",
+          "asset": "0x10FE806857055D3b5ae00d2EAbAFd3e61F0E89aA",
+          "token": "0x10FE806857055D3b5ae00d2EAbAFd3e61F0E89aA",
+          "feedV8": "0x00081af08dfd67dcee9394faecd71eb1dc586eb2a396509f1c49380976d69739",
+          "escrow": "0xd32F66C6e54AC1F554276339e43F07afbEDd71f9"
+        }
+      ],
+      "usdcUsdOracle": "0xCDbe03E7A1B112dBE64f329B247Af5CE2101a4Df",
+      "router": "0xEb06159cd9bf2A867a2E5a121a2728a50E012617",
+      "irm": "0x7fc2C5b32b28e458C43e23AfBD02674fCD98BBdb",
+      "hub": "0x1296b5d145CC0F54C23896F37570D477e22EF9Ec",
+      "P1_HubGuard": "0x24D6feb47CDb9b4f177c0C3c351941dC2c0Bcd11",
+      "P2_EscrowGuard": "0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b"
     }
   }
 }
