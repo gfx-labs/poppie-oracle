@@ -30,10 +30,14 @@ MAXU=$(cast max-uint)
 chain_init() {
   mkdir -p "$LOGS"; touch "$LOGS/results.tsv"
   if [ "$MODE" = fork ]; then
-    local port=${ANVIL_PORT:-8550}
-    anvil --fork-url "$LIVE" --port $port --silent >"$LOGS/anvil.log" 2>&1 & APID=$!; trap 'kill $APID 2>/dev/null' EXIT
-    for _ in $(seq 1 60); do cast chain-id --rpc-url http://127.0.0.1:$port >/dev/null 2>&1 && break; sleep 1; done
-    R=http://127.0.0.1:$port; cast rpc anvil_impersonateAccount $W --rpc-url $R >/dev/null
+    if [ -n "${FORK_RPC:-}" ]; then R=$FORK_RPC; APID= # reuse a running anvil fork (scripts can be chained)
+    else
+      local port=${ANVIL_PORT:-8550}
+      anvil --fork-url "$LIVE" --port $port --silent >"$LOGS/anvil.log" 2>&1 & APID=$!; trap 'kill $APID 2>/dev/null' EXIT
+      for _ in $(seq 1 60); do cast chain-id --rpc-url http://127.0.0.1:$port >/dev/null 2>&1 && break; sleep 1; done
+      R=http://127.0.0.1:$port
+    fi
+    cast rpc anvil_impersonateAccount $W --rpc-url $R >/dev/null
     SIGN=(--unlocked --from $W --gas-limit 5000000); FSIGN=(--unlocked --sender $W)
     export FOUNDRY_BROADCAST=$LOGS/broadcast FOUNDRY_CACHE_PATH=$LOGS/cache
   else
@@ -44,12 +48,15 @@ chain_init() {
 load_instance() {
   INSTANCE=$1
   eval "$(python3 - "$1" <<'EOF'
-import json, sys
-d = json.load(open("deployments/arbitrum.json"))["instances"]
-k = {"A": "A-zeroContract", "B": "B-peripheral"}[sys.argv[1]]
-i = d[k]
+import json, os, sys
+if sys.argv[1] == "C" and os.environ.get("C_JSON"):  # fork deployments: deploy-c.sh's instance-c.json
+    i = json.load(open(os.environ["C_JSON"]))
+else:
+    i = json.load(open("deployments/arbitrum.json"))["instances"][{"A": "A-zeroContract", "B": "B-peripheral", "C": "C-v2"}[sys.argv[1]]]
+e = i["escrows"]
 out = dict(ORACLE=i["oracle"], ADAPTER=i["adapter"], ROUTER=i["router"], HUB=i["hub"],
-           E_AAPL=i["escrows"]["aaplxWrapperV2"], E_RAAPL=i["escrows"]["rAAPL"])
+           E_AAPL=e.get("aaplxWrapperV2") or e.get("AAPLx", ""), E_RAAPL=e.get("rAAPL", ""),
+           ESCROWS="'" + " ".join(e.values()) + "'")
 for n, f in (("P1", "P1_HubGuard"), ("P2", "P2_EscrowGuard"), ("P3", "P3_OracleAdminGuard"),
              ("P4", "P4_KeeperForwarder"), ("P5", "P5_RouterGovernor")):
     out[n] = i.get(f, "")
