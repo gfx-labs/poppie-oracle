@@ -33,6 +33,7 @@ EOF
 )"
 export ASSETS REALITY PRICES18
 
+DEPLOY_BLOCK=$(cast block-number --rpc-url "$R")
 log "oracle + adapter (default profile: audited bytecode)"
 out=$(KEEPER=$KEEPER MAX_PRICE_AGE=$MAX_PRICE_AGE forge script script/arbitrum/DeployOracleArb.s.sol \
   --rpc-url "$R" "${FSIGN[@]}" --broadcast --slow 2>&1) || { echo "$out" | tail -30; exit 1; }
@@ -46,13 +47,13 @@ out=$(ORACLE=$ORACLE ADAPTER=$ADAPTER FEE_RECEIVER=$AGENT FOUNDRY_PROFILE=arb-le
 grep -E '^ +(ADDR|ESCROW)' <<<"$out" | sed 's/^ *//' >"$LOGS/addresses.txt"
 cat "$LOGS/addresses.txt"
 
-python3 - "$LOGS" "$MODE" "$ORACLE" "$ADAPTER" "$KEEPER" "$MAX_PRICE_AGE" "$(git rev-parse --short HEAD)" <<'EOF'
+python3 - "$LOGS" "$MODE" "$ORACLE" "$ADAPTER" "$KEEPER" "$MAX_PRICE_AGE" "$(git rev-parse --short HEAD)" "$DEPLOY_BLOCK" <<'EOF'
 import json, sys, datetime
-logs, mode, oracle, adapter, keeper, mpa, commit = sys.argv[1:]
+logs, mode, oracle, adapter, keeper, mpa, commit, block = sys.argv[1:]
 a = {x["asset"].lower(): x for x in json.load(open("deployments/arbitrum-c-assets.json"))["assets"]}
 inst = {
   "design": "v2: audited oracle + adapter, stock Euler, P1 HubGuard on the hub, P2 EscrowGuard on every escrow (role-based, fa022f1+); no P3-P5 (D19)",
-  "deployedAt": datetime.date.today().isoformat(), "commit": commit, "mode": mode,
+  "deployedAt": datetime.date.today().isoformat(), "deployBlock": int(block), "commit": commit, "mode": mode,
   "status": "active",
   "roles": {"oracleAdmin": "devWallet", "oracleKeeper": keeper, "adapterAdmin": "devWallet", "routerGovernor": "devWallet",
             "vaultGovernor": "devWallet", "interestFeeReceiver": "devWallet", "originationFeeReceiver": "okuAgent",

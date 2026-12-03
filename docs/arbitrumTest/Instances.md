@@ -7,9 +7,46 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 - EVC sub-accounts: 1 (borrower for AAPLx) [0x3CB6…79A1](https://arbiscan.io/address/0x3CB68A6762041aa05E762814a8791ca9D98e79A1); 2 (borrower for rAAPL) [0x3Cb6…79a2](https://arbiscan.io/address/0x3Cb68A6762041aa05e762814A8791ca9d98e79a2).
 - Oku agent wallet: [0x6449…f500](https://arbiscan.io/address/0x644950c41beb265ecbb3c093f83f7f5303e6f500). It receives instance B's origination fee.
 
+## Instance C: v2 (POP-101) — replaces A and B
+
+**Status:** deploy script fork-tested 2026-12-03; **live deploy pending (human)**. Once live, its addresses are in `deployments/arbitrum.json` as `C-v2`, and the lite UI (liteUi `v2` branch, `admin/`, POP-103) and the keeper (`oracleSystem/scripts/v2/local/arb-keeper-c.sh`, POP-104) read them from there.
+
+**Design:**
+- Audited oracle and adapter; stock Euler.
+- P1 HubGuard on the USDC hub and P2 EscrowGuard on every escrow, built from the current role-based code.
+- No P3–P5 (D19). The dev wallet holds the oracle admin and router governor roles. The keeper has its own key, `0xf9E5…3064`, which sits directly in the oracle keeper slot.
+- Skim is blocked on every escrow.
+
+**Collateral:** `deployments/arbitrum-c-assets.json` lists 21 assets, each with a Data Streams v8 feed the dev keys can read:
+- Backed: AAPLx, NVDAx, SPYx, QQQx, TSLAx.
+- Reality: rAAPL, rNVDA, rSPY, rQQQ, rTSLA, rMETA, rAMZN, rMSFT, rGOOGL, rCOIN, rCRCL, rNFLX, rORCL, rINTC, rHOOD, rMSTR.
+
+**Test parameters:**
+- Oracle: max price age 24 h, because the v8 feeds only cover regular hours. Breaker 20%; cumulative cap 30%.
+- P1: fee 50 bps to the Oku agent; borrow limit 10 USDC per hour; flash loans off.
+- P2: groups 1 (Backed) and 2 (Reality).
+- Hub: caps 1,000 / 500 USDC; LTV 50% borrow, 60% liquidation.
+- Escrows: supply cap of 10 tokens each.
+
+**Scripts** (all accept `MODE=fork` or `MODE=live`; fork is the default):
+
+| Script | What it does |
+|---|---|
+| `script/arbitrum/deploy-c.sh` | Deploy and list. Seed prices come from `seed-prices.py`, which reads Data Streams and checks each feed against the Candlestick API |
+| `script/arbitrum/c-cycle.sh` | One user cycle: supply, escrow, borrow with the fee leg, repay, unwind. Plus checks that FeeShort, AllCash and SkimDisabled block what they should |
+| `script/arbitrum/sunset-ab.sh` | Recover A/B funds and sunset both instances |
+| `script/arbitrum/state.sh A\|B\|C` | Read-only snapshot of an instance |
+
+**Live sequence (human: on-chain writes):**
+1. `MODE=live script/arbitrum/sunset-ab.sh` (POP-102).
+2. `MODE=live script/arbitrum/deploy-c.sh`. 233 transactions, about 44M gas, about 0.001 ETH. Run it in market hours, so the seed prices are current.
+3. Fund the keeper `0xf9E5aD9959547864bD490b849D5c312C243F3064` with at least 0.02 ETH; it refuses to push below 0.005. Then run `oracleSystem/scripts/v2/local/arb-keeper-c.sh` with `RPC=https://arb1.arbitrum.io/rpc` (Reality log scans) and `LOOP=1`.
+4. Verify on Arbiscan. In liteUi `admin/`, run `node scripts/sync-deployment.mjs`, then commit; deploy the Fly app.
+5. Optional smoke test: `MODE=live script/arbitrum/c-cycle.sh`.
+
 ## Instance A: zero-contract (2026-11-25, commit `656bbda`)
 
-**Status:** idle. Its collateral and loan were moved to instance B on 2026-11-26. Write-ups: `FirstBorrow.md`, `RealityBorrow.md`.
+**Status:** being retired (POP-102). On-chain on 2026-12-03 it still held every test position, despite the note below: 5.00 USDC in the hub, 0.029012 AAPLx-wrapper shares in sub-account 1 and 0.004816 rAAPL in sub-account 2. `script/arbitrum/sunset-ab.sh` recovers all of it to the dev wallet, sets every cap to 0 and pauses the oracle assets. Earlier note: "Its collateral and loan were moved to instance B on 2026-11-26." Write-ups: `FirstBorrow.md`, `RealityBorrow.md`.
 
 | Contract | Address | Role holder |
 | --- | --- | --- |
@@ -24,7 +61,7 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 
 ## Instance B: peripheral (2026-11-26, commit `b86cbf3`)
 
-**Status:** no debt. Collateral is escrowed: sub-account 1 holds 0.029012 AAPLx wrapper shares, sub-account 2 holds 0.014050 rAAPL. 5 USDC is lent into the hub. Write-up: `PeripheralDemo.md`.
+**Status:** being retired (POP-102). It was empty on-chain on 2026-12-03, apart from about 1 wei of USDC in the hub. Sunset sets its caps to 0 and pauses its oracle assets through P3. Write-up: `PeripheralDemo.md`.
 
 **Source for verification:** P1–P5 were deployed from the flat `src/peripheral/` layout. Since 2026-11-30 the code lives in `src/peripheral/capability/` (P1, P2, split into modules) and `src/peripheral/hardening/` (P3–P5), which changes compiler metadata. Verify these deployments from commit `f1445d5` or earlier. The deployed P2 has no `skim` block; the rAAPL escrow here doesn't disable `skim`. Open: verification, `skim` on the rAAPL escrows, and the keeper soak are tracked in POP-98.
 
