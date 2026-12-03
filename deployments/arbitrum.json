@@ -25,7 +25,7 @@
       "design": "zero-contract: audited oracle + adapter, stock Euler, EOA in every role",
       "deployedAt": "2026-11-25",
       "commit": "656bbda",
-      "status": "idle: no debt, no collateral (moved to instance B 2026-11-26); hub empty",
+      "status": "retired 2026-12-03 (POP-102): funds recovered to the dev wallet, caps 0, oracle assets paused",
       "roles": {
         "oracleAdmin": "devWallet",
         "oracleKeeper": "devWallet",
@@ -53,7 +53,7 @@
       "design": "peripheral: audited oracle + adapter, stock Euler, P1-P5 in the role slots; EOA behind every P-contract role",
       "deployedAt": "2026-11-26",
       "commit": "b86cbf3",
-      "status": "no debt; collateral escrowed (sub1 0.029012 AAPLx wrapper shares, sub2 0.014050 rAAPL); 5 USDC lent",
+      "status": "retired 2026-12-03 (POP-102): caps 0, oracle assets paused via P3; was already empty",
       "roles": {
         "oracleAdmin": "P3",
         "oracleKeeper": "P4",

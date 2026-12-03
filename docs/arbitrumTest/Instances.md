@@ -9,7 +9,7 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 
 ## Instance C: v2 (POP-101) — replaces A and B
 
-**Status:** deploy script fork-tested 2026-12-03; **live deploy pending (human)**. Once live, its addresses are in `deployments/arbitrum.json` as `C-v2`, and the lite UI (liteUi `v2` branch, `admin/`, POP-103) and the keeper (`oracleSystem/scripts/v2/local/arb-keeper-c.sh`, POP-104) read them from there.
+**Status:** live since 2026-12-03 (commit `e31643a`). Addresses are in `deployments/arbitrum.json` as `C-v2`; the key ones are the oracle [0x9F9C…d3A2](https://arbiscan.io/address/0x9F9C71aDf39Fa22d588011e8f664A6Cefb7Cd3A2), the USDC hub [0x1296…F9Ec](https://arbiscan.io/address/0x1296b5d145CC0F54C23896F37570D477e22EF9Ec), P1 [0x24D6…cd11](https://arbiscan.io/address/0x24D6feb47CDb9b4f177c0C3c351941dC2c0Bcd11) and P2 [0x8EBB…C75b](https://arbiscan.io/address/0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b). Seed prices are the 2026-12-03 closing prices. The keeper holds 0.0055 ETH, about 50 pushes; top it up toward 0.02. Not yet verified on Arbiscan. The lite UI (liteUi `v2` branch, `admin/`, POP-103) and the keeper (`oracleSystem/scripts/v2/local/arb-keeper-c.sh`, POP-104) read the addresses from the registry, and the lite UI (liteUi `v2` branch, `admin/`, POP-103) and the keeper (`oracleSystem/scripts/v2/local/arb-keeper-c.sh`, POP-104) read them from there.
 
 **Design:**
 - Audited oracle and adapter; stock Euler.
@@ -46,7 +46,7 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 
 ## Instance A: zero-contract (2026-11-25, commit `656bbda`)
 
-**Status:** being retired (POP-102). On-chain on 2026-12-03 it still held every test position, despite the note below: 5.00 USDC in the hub, 0.029012 AAPLx-wrapper shares in sub-account 1 and 0.004816 rAAPL in sub-account 2. `script/arbitrum/sunset-ab.sh` recovers all of it to the dev wallet, sets every cap to 0 and pauses the oracle assets. Earlier note: "Its collateral and loan were moved to instance B on 2026-11-26." Write-ups: `FirstBorrow.md`, `RealityBorrow.md`.
+**Status:** retired 2026-12-03 (POP-102). Before retirement it still held every test position, despite the note below: 5.00 USDC in the hub, 0.029012 AAPLx-wrapper shares in sub-account 1 and 0.004816 rAAPL in sub-account 2. `script/arbitrum/sunset-ab.sh` recovers all of it to the dev wallet, sets every cap to 0 and pauses the oracle assets. Earlier note: "Its collateral and loan were moved to instance B on 2026-11-26." Write-ups: `FirstBorrow.md`, `RealityBorrow.md`.
 
 | Contract | Address | Role holder |
 | --- | --- | --- |
@@ -61,7 +61,7 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 
 ## Instance B: peripheral (2026-11-26, commit `b86cbf3`)
 
-**Status:** being retired (POP-102). It was empty on-chain on 2026-12-03, apart from about 1 wei of USDC in the hub. Sunset sets its caps to 0 and pauses its oracle assets through P3. Write-up: `PeripheralDemo.md`.
+**Status:** retired 2026-12-03 (POP-102). It was empty on-chain on 2026-12-03, apart from about 1 wei of USDC in the hub. Sunset sets its caps to 0 and pauses its oracle assets through P3. Write-up: `PeripheralDemo.md`.
 
 **Source for verification:** P1–P5 were deployed from the flat `src/peripheral/` layout. Since 2026-11-30 the code lives in `src/peripheral/capability/` (P1, P2, split into modules) and `src/peripheral/hardening/` (P3–P5), which changes compiler metadata. Verify these deployments from commit `f1445d5` or earlier. The deployed P2 has no `skim` block; the rAAPL escrow here doesn't disable `skim`. Open: verification, `skim` on the rAAPL escrows, and the keeper soak are tracked in POP-98.
 
