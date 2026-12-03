@@ -198,10 +198,43 @@ Listing: AAPLx wrapper, 20% circuit breaker, 30% cumulative cap. Seeded at AAPL 
 Tracked in Linear: POP-84 (Chainlink, second source, RPC) and POP-70 (Backed / Enso route).
 
 - **Chainlink:**
-  - Data Streams username and HMAC secret; a separate dev pair if possible (the BSC stack holds `poppie-chainlink-username` / `-password`).
-  - Confirm entitlement to the Arbitrum equity feed IDs in oracleSystem `pkg/chains/arbitrum_xstocks_gen.go`, at least AAPL's regular and extended feeds.
+  - ~~Data Streams username and HMAC secret~~ Received 2026-12-02 as a dev set, plus a Candlestick API key (see "Chainlink dev keys" below).
+  - **Still open:** entitlement to the Arbitrum equity feed IDs in oracleSystem `pkg/chains/arbitrum_xstocks_gen.go` and `arbitrum_reality.go`. At minimum we need AAPL's and NVDA's regular, extended and overnight v11 feeds; the dev keys can't read any of them yet.
 - **Second source:**
   - Alpha Vantage: a premium key with `REALTIME_BULK_QUOTES`; is the BSC `poppie-alphavantage-api-key` on that plan?
   - Polygon: any key with stock snapshots.
 - **Backed / Enso:** can an ordinary wallet buy about $4 of AAPLx on Arbitrum, and through which route? Is there a minimum size?
 - **RPC:** a second Arbitrum RPC provider, so the keeper's majority check across endpoints actually checks something.
+
+## Chainlink dev keys (2026-12-03)
+
+**Where the keys live:** oracleSystem `.env` (gitignored, mode 600). It holds `STREAMS_USER_ID`, `STREAMS_SECRET` and `CANDLESTICK_API_KEY`. It also has three name mappings so the Go env provider (`pkg/secrets/env.go`) reads those values:
+- `POPPIE_CHAINLINK_USER_SECRET=streams-user-id`
+- `POPPIE_CHAINLINK_PASSWORD_SECRET=streams-secret`
+- `POPPIE_CHAINLINK_APIKEY_SECRET=candlestick-api-key`
+
+The file must use LF line endings: a trailing `\r` breaks authentication when shell scripts source it.
+
+**Data Streams (`api.dataengine.chain.link`, HMAC login):**
+- The login works through the production code path (`config` → `EnvProvider` → `chainlink.New`). `go test ./pkg/chainlink/ -run TestFetchLive -v -live` passes. That test reads `POPPIE_CHAINLINK_USERNAME` / `_PASSWORD`, so for now pass `STREAMS_USER_ID` / `STREAMS_SECRET` under those names.
+- The account can read **51 feeds**, all of which returned current prices: 19 v8 and 32 v11. `/api/v1/feeds` gives no names.
+- We identified the v8 feeds by matching them to candlestick closes: AAPL, NVDA, META, AMZN, MSFT, GOOGL, TSLA, COIN, CRCL, QQQ, SPY, NFLX, ORCL, INTC, HOOD and MSTR (16). Three are unidentified (closes ≈ $183.89, $139.45 and $98.83; not in the candlestick equities list). The v11 feeds can't be matched this way because they report extended-hours prices.
+- **Gap: these are mostly not the feeds our keeper config uses.**
+
+| Config | Configured feed IDs readable | Assets fully covered (all 3 sessions) | Partial | None |
+|---|---|---|---|---|
+| Arbitrum xStocks (71 names) | 22 / 193 | 1 (BLSH, which has a single configured feed) | 16 (AMD, ASML, BABA, BMNR, BX, CBRS, CLSK, CRCL, CSCO, GOOGL, IBM, PLTR, QCOM, SPY, TBLL, UNH) | 54 |
+| Reality rAAPL / rNVDA | 0 / 6 | 0 | 0 | 2 |
+
+  - The configured AAPL v11 regular feed returns **HTTP 401**, so the problem is entitlement, not a missing feed.
+  - 26 of the readable feeds appear nowhere in our config.
+- **What this means:** with these keys, live keeper runs (`VENDOR_EMU_PRIMARY=live`, or the real keeper) can't price AAPLx, rAAPL or rNVDA. The options:
+  - Ask Chainlink to entitle the configured v11 feed IDs (preferred).
+  - For dev only, point the assets at the readable v8 feeds. v8 has a single feed with no extended or overnight sessions, and the keeper selects the schema from the feed-ID prefix.
+
+**Candlestick API (`priceapi.dataengine.chain.link`):**
+- Login is `POST /api/v1/authorize` with `login=<STREAMS_USER_ID>`, `password=<CANDLESTICK_API_KEY>`. It returns a JWT valid for 24 h.
+- Requests need a `User-Agent` header; Cloudflare rejects requests without one (error 1010).
+- 162 symbols, in the groups crypto, forex and equities. The 28 equities are AAPL, AMZN, AVGO, COIN, COST, CRCL, GLD, GOOGL, HOOD, INTC, JPM, LLY, META, MRK, MSFT, MSTR, NFLX, NVDA, ORCL, PG, QQQ, SPY, TSLA, UNH, VTI, V, WMT and XOM, each with a `USD` suffix.
+- `/api/v1/history` returns open/high/low/close bars as 1e18-scaled integers. Daily bars for AAPL and NVDA were checked.
+- Planned uses: back-testing the second-source and tolerance thresholds, split handling, and the rehearsal windows. No Go client exists yet; the client's unused `apiKey` field is the intended slot.
