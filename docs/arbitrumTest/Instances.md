@@ -38,7 +38,7 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 | `script/arbitrum/verify.sh` | Verify every contract from the deploy broadcasts on Arbiscan; `deploy-c.sh` runs it after a live deploy |
 | `script/arbitrum/state.sh A\|B\|C` | Read-only snapshot of an instance |
 
-**Hosted keeper (demo, POP-104):** Fly app `poppie-arb-keeper` (personal org), built from the local oracleSystem checkout (`deploy/arb-keeper/`). It runs the same loop as `arb-keeper-c.sh` every 30 min, keeps state on volume `keeper_data`, and serves `/status` on Fly's private network. The admin UI's Keeper page reads that status (`KEEPER_STATUS_URL`). **It is stopped until a card is on the Fly account:** trial accounts stop machines after 5 minutes. Until then the local loop runs on Jake's machine. Never run both, since they share one key. To switch over:
+**Hosted keeper (demo, POP-104):** Fly app `poppie-arb-keeper` (personal org), built from the local oracleSystem checkout (`deploy/arb-keeper/`). It runs the same loop as `arb-keeper-c.sh` every 30 min, keeps state on volume `keeper_data`, and serves `/status` on Fly's private network. The admin UI's Keeper page reads that status (`KEEPER_STATUS_URL`). **Running since 2026-12-04 01:01 UTC** (card added; the local loop is stopped). Never run both, since they share one key. To fall back to the local loop, stop the machine first (`fly machine stop 8530d0a4562e48 -a poppie-arb-keeper`). The original switchover was:
 1. `kill $(cat ~/.local/state/poppie-arb-c/loop.pid)`
 2. `fly machine start 8530d0a4562e48 -a poppie-arb-keeper`
 3. Redeploy after keeper changes, from the oracleSystem root: `fly deploy . -c deploy/arb-keeper/fly.toml --dockerfile deploy/arb-keeper/Dockerfile`
