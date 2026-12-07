@@ -22,7 +22,7 @@ Poppie asks Euler to fund the audit of P1 `HubGuard`, the only Poppie contract i
 **Against, or to resolve first:**
 
 - **One hook target per vault.** P1 takes the slot that `HookTargetGuardian` (D15) or `HookTargetMarketStatus` would use. P1 already includes a guardian pause for that reason. Euler may prefer either separate single-purpose targets plus a generic hook multiplexer, or P1 as a "composite" target. Ask which.
-- **Testing.** P1 and P2 now follow Euler's conventions (below), but most tests still use mock vaults. Testing on EVK's `EVaultTestBase` is POP-33 work that should happen before the audit either way.
+- **Testing.** P1 and P2 now follow Euler's conventions (below), but most tests still use mock vaults. Live evidence on real EVK vaults: P1 on test instance C's hub since 2026-12-03, and the staged P1-only / zero-contract / P1 runs (POP-98). Testing on EVK's `EVaultTestBase` is POP-33 work that should happen before the audit either way.
 - **It sits in the borrow path.** A bug can block borrowing on every vault that uses it. Repay and liquidation are never hooked by design: `checkVaultStatus` returns first thing when the batch did not borrow, and unknown selectors hit an empty fallback. Those invariants are exactly what an audit must confirm.
 - **The fee needs the borrower to batch a fee borrow.** That shapes integrator UX, and Euler may not want it in a generic stack. It's a separate module and can be left out of the proposal.
 - **Timing and control.** If Euler owns the code, release timing follows Euler's process. Poppie doesn't need P1 at launch (D19), so this costs little.

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reality rAAPL listing + collateral + borrow against the live test instance.
+# Reality rAAPL listing + collateral + borrow against test instance A (RETIRED 2026-12-03, POP-102; historical).
 #   MODE=fork  (default): anvil fork, dev wallet impersonated, nothing sent to Arbitrum
 #   MODE=live           : broadcast to Arbitrum One with MAINNET_PRIVATE_KEY from .env
 # Env: AAPL_PRICE (USD stock price, required), BORROW_USDC (6 dp, default 2000000)

@@ -56,7 +56,7 @@ Accepted at launch (hardening, handled off-chain): a stolen keeper key can wipe 
 
 ## Main risks
 
-1. **Thin exit liquidity.** The only buyer for xStocks on Arbitrum is Backed's own inventory: up to $1M per trade on majors in market hours, about $10k on smaller names overnight, none at weekends. Third parties liquidate; Poppie runs no liquidator. Each name is capped at 10–20% of its exit depth.
+1. **Thin exit liquidity.** Reality rTokens are the launch assets (D10). Their only markets are a few Uniswap v3 USDC pools of about $190k each, and atomic redemption works only for wallets Reality registers (RE-10, POP-70). Third parties liquidate; Poppie runs no liquidator. Each name is capped at a share of its exit depth. (xStocks, for later: Backed's inventory is the only buyer.)
 2. **Issuer keys** can change multipliers instantly (and at Robinhood, burn tokens). The keeper blocks unexplained changes; per-issuer caps limit the rest.
 3. **Ops multisig** holds all structural power, with no notice period unless a timelock is added, and signs often, so fatigue is a risk.
 
@@ -67,5 +67,5 @@ Open items: tracked in Linear (project Euler v2), which is the source of truth f
 | Phase | Scope | Gate |
 | --- | --- | --- |
 | 0 | Extended keeper; Euler and liquidation fork tests | Tests pass; issuer questions answered |
-| 1 | About 100 names: 4 hubs, 2 lender vaults | Config check passes; alerts live |
+| 1 | Reality names (count TBD, POP-70): 4 hubs, 2 lender vaults | Config check passes; alerts live |
 | 2 | Toward 500 names | — |

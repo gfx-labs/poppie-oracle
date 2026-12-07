@@ -2,11 +2,18 @@
 
 > All instance addresses: `Instances.md` and `deployments/arbitrum.json`. Instance B (peripheral): `PeripheralDemo.md`.
 
-A small, real-funds test of the zero-contract design on Arbitrum One: the audited oracle and adapter, the
-v2 keeper running locally, and a one-hub Euler lending stack. Production pieces that need cloud or
-decisions (GCP KMS, Safes, Euler Earn, emergency governor, hooks, Pulumi) are replaced or left out.
+A small, real-funds test on Arbitrum One: the audited oracle and adapter, the oracleSystem v2 test
+keeper, and a one-hub Euler lending stack. Production pieces that need cloud or decisions (GCP KMS,
+Safes, Euler Earn, emergency governor, Pulumi) are replaced or left out. **Internal testing only:**
+oracleSystem and liteUi are test tooling, and the production keeper is undecided (POP-77).
 
-**Status (2026-12-01):** two test instances are live on Arbitrum One (`Instances.md`); this runbook was first rehearsed on a local Arbitrum fork. Open items for the instances: POP-98. The keeper still uses a fake Data Streams and an echo second source until real keys arrive.
+**Status (2026-12-07):** instance C is the only live instance (`Instances.md`); A and B were retired on
+2026-12-03. The keeper runs hosted on Fly (`poppie-arb-keeper`) with **live Data Streams v8** (dev keys)
+and an **echo second source**, so the D11 gate checks nothing yet. The admin UI is
+https://poppie-arb-admin.fly.dev. Open items and the test plan: POP-98.
+
+> The sections "Minimum amounts" through "Operating it" record how instance A was funded, deployed and
+> operated (2026-11-24/25). They are kept as history; A is retired.
 
 ## Pieces
 
@@ -122,9 +129,9 @@ Keeper decision: the dev wallet is also the keeper, and the 0.005 ETH floor stay
 
 Dev wallet on Arbitrum after funding: 0.01023 ETH, 5.394 USDC, 0.02912 AAPLx. Deploy and the user cycle need about 0.0005 ETH, which leaves about 0.0097 ETH: above the 0.005 floor, but below the 0.02 warning level, so the keeper logs a low-balance warning each run. While the keeper runs, don't send manual transactions from the dev wallet: they share one nonce.
 
-No contract is deployed yet.
+No contract was deployed at that point.
 
-## Live deployment (Arbitrum One, 2026-11-25)
+## Live deployment: instance A (Arbitrum One, 2026-11-25; retired 2026-12-03)
 
 Deployed from commit `656bbda` (poppieOracle) and `fa24821` (oracleSystem). The dev wallet `0x3CB6…79A0` holds every role: oracle and adapter admin, keeper, router and vault governor, fee receiver, and lender (EVC account 0). The borrower is its EVC sub-account 1, `0x3CB68A6762041aa05E762814a8791ca9D98e79A1`.
 
@@ -156,9 +163,9 @@ Listing: AAPLx wrapper, 20% circuit breaker, 30% cumulative cap. Seeded at AAPL 
 - **Hub:** 5.00 USDC supplied, 4.50 borrowed, 0.50 cash.
 - **Dev wallet:** 4.894 USDC, 0.01006 ETH, 5.0 hub shares.
 
-### Operating it
+### Operating it (instance A, historical)
 
-- **Keeper:** each run is one-shot, fed a hand-entered price; there is no Data Streams feed yet.
+- **Keeper:** each run was one-shot, fed a hand-entered price; there was no Data Streams feed yet. (Instance C uses the hosted keeper with live Data Streams; see `Instances.md`.)
   1. Write the AAPL stock price from a web quote into `~/.local/state/poppie-arb-test/prices.json`.
   2. Run `ORACLE=0x4651…0177 PRICES=~/.local/state/poppie-arb-test/prices.json ../oracleSystem/scripts/v2/local/arb-keeper-once.sh`.
 
@@ -191,7 +198,7 @@ Listing: AAPLx wrapper, 20% circuit breaker, 30% cumulative cap. Seeded at AAPL 
 - **Run time:** each keeper run spends about 35–55 s walking Backed's whole asset catalogue (`xstocks.API.Statuses`, about 15 pages of about 1–3 s each), out of a 110 s run timeout. It also fetches Data Streams for all 71 names, not just the configured ones. Tracked in POP-77.
 - **First keeper run:** it logs `multiplier_bootstrapped` (ERROR) because there is no keeper state yet. This is expected.
 - **Empty wrappers:** the AAPLx and SPYx V2 wrappers have zero supply on Arbitrum, so our deposit would be the first.
-- **Not production:** EOA admins, no timelocks, Earn, guardian or hooks, and a placeholder IRM. All of this is test-only (POP-50, POP-14, POP-43).
+- **Not production:** EOA admins, no timelocks, no Earn or emergency governor, and a placeholder IRM. Instance A had no hooks; instance C runs P1 and P2 hooks, which is not the D19 launch configuration (POP-98 stages it). All of this is test-only (POP-50, POP-14, POP-43).
 
 ## External asks
 
@@ -228,9 +235,9 @@ The file must use LF line endings: a trailing `\r` breaks authentication when sh
 
   - The configured AAPL v11 regular feed returns **HTTP 401**, so the problem is entitlement, not a missing feed.
   - 26 of the readable feeds appear nowhere in our config.
-- **What this means:** with these keys, live keeper runs (`VENDOR_EMU_PRIMARY=live`, or the real keeper) can't price AAPLx, rAAPL or rNVDA. The options:
-  - Ask Chainlink to entitle the configured v11 feed IDs (preferred).
-  - For dev only, point the assets at the readable v8 feeds. v8 has a single feed with no extended or overnight sessions, and the keeper selects the schema from the feed-ID prefix.
+- **What this means:** with these keys, the configured v11 feeds can't price AAPLx, rAAPL or rNVDA. The options:
+  - Ask Chainlink to entitle the configured v11 feed IDs (preferred; still open, POP-84).
+  - For dev only, point the assets at the readable v8 feeds. v8 has a single feed with no extended or overnight sessions, and the keeper selects the schema from the feed-ID prefix. **This is what instance C does** (2026-12-03): `deployments/arbitrum-c-assets.json` and oracleSystem `POPPIE_DEV_FEED_OVERRIDES` (POP-104).
 
 **Candlestick API (`priceapi.dataengine.chain.link`):**
 - Login is `POST /api/v1/authorize` with `login=<STREAMS_USER_ID>`, `password=<CANDLESTICK_API_KEY>`. It returns a JWT valid for 24 h.

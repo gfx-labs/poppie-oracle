@@ -1,5 +1,7 @@
 # Peripheral instance (B) on Arbitrum One: deploy and feature demo (2026-11-26)
 
+> **Historical (retired 2026-12-03, POP-102).** Instance B is retired and its funds were recovered. P1 and P2 now run on instance C; P3–P5 are not planned (D19). The live test plan is POP-98; addresses are in `Instances.md`.
+
 The first run of the peripheral contracts P1–P5 on real Euler vaults: the canonical EVK factory, EVC and hooks, with real Chainalysis and real xStocks and Reality tokens. It is also the first time P1's origination fee and borrow limit ran against EVK's own status-check hook; until now they had only been tested on mocks (POP-33).
 
 How it was run:
@@ -182,7 +184,7 @@ Listing then went through the guards:
 ## End state
 
 - **Debt:** none. Both sub-accounts' controllers are disabled.
-- **Collateral:** sub-account 1 holds 0.029012 AAPLx wrapper shares; sub-account 2 holds 0.014050 rAAPL. Both stay in instance B's escrows.
+- **Collateral:** sub-account 1 holds 0.029012 AAPLx wrapper shares; sub-account 2 holds 0.014050 rAAPL. Both stayed in instance B's escrows at the end of this demo. (On 2026-12-03 the positions were actually found in instance A and recovered by `sunset-ab.sh`; see `Instances.md`.)
 - **Hub:** 5 USDC lent (dev wallet).
 - **Origination fees** paid to the Oku agent: 0.0125 USDC.
 - **Dev wallet:** 0.398 USDC, 0.01021 ETH.
@@ -196,5 +198,5 @@ Listing then went through the guards:
   - A plain borrow cannot skip the fee, because EVK routes it through `EVC.call`.
 - **The fee needs a fee leg in each borrow batch.** Apps and SDKs must add `borrow(ceil(amount × 50 bps), feeReceiver)` to every borrow batch. A borrow whose receiver *is* the fee receiver owes no fee, so the fee receiver must never be a user address.
 - **P4 pauses can't be recovered instantly.** They don't record a pre-pause price, so recovery needs the queue or the second admin (shown in step 10).
-- **The Go keeper can't drive instance B.** Its preflight requires the signer to equal `oracle.keeper()`, and it calls the oracle directly. Supporting P4 is POP-77 work.
+- **The Go keeper can't drive instance B.** Its preflight requires the signer to equal `oracle.keeper()`, and it calls the oracle directly. P4 is not planned (D19), so this is not scheduled.
 - **One EOA holds every P-contract role.** That defeats the two-Safe and timelock controls; it is fine for a demo only. P1–P5 remain unaudited (POP-33).

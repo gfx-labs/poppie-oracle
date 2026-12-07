@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Instance B (peripheral design): fund from instance A, deploy, then demo every P1-P5 feature.
+# HISTORICAL: instances A and B were retired 2026-12-03 (POP-102); instance C is live (POP-98).
 #   MODE=fork (default): anvil fork of Arbitrum One, dev wallet impersonated, nothing sent to Arbitrum
 #   MODE=live          : Arbitrum One, MAINNET_PRIVATE_KEY from .env
 # Env: AAPL_PRICE (USD stock price, required); PHASES (default "fund deploy demo")

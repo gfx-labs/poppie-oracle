@@ -1,5 +1,7 @@
 # First borrow on Arbitrum One (2026-11-25)
 
+> **Historical (retired 2026-12-03, POP-102).** This ran on instance A, which is retired; its funds were recovered. Data Streams dev keys arrived 2026-12-02, and instance C is priced by the hosted keeper (`Instances.md`, POP-98).
+
 A one-wallet end-to-end test of the zero-contract design with real funds: the audited oracle and adapter, an Euler USDC hub, and an AAPLx escrow. The keeper ran locally (kms-emu + vendor-emu) with a hand-fed price from a web quote, because there are no Data Streams credentials yet.
 
 **Wallets:**
@@ -59,6 +61,6 @@ The repay ran while the oracle price was stale, which confirms that repayment do
 ## End state
 
 - **Hub:** no debt; 5.000074 USDC cash. The extra 0.000074 is interest paid to the hub's lender, the dev wallet.
-- **Sub-account 1:** no debt and no controller. It still holds 0.029012 escrow shares, kept for future tests.
+- **Sub-account 1:** no debt and no controller. It still holds 0.029012 escrow shares, kept for future tests (recovered on 2026-12-03, POP-102).
 - **Dev wallet:** 0.394 USDC, 0.01006 ETH, 5.0 hub shares.
 - **Total gas** for deploy, borrow and repay: ≈ 0.00018 ETH.

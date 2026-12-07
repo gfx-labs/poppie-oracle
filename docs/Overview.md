@@ -21,7 +21,7 @@ Both designs reuse Poppie's audited BSC oracle unchanged and the standard Euler 
 
 | | Zero-contract | Peripheral-contract |
 | --- | --- | --- |
-| New code to audit | None | About 5 contracts, roughly 100–300 lines each (estimate) |
+| New code to audit | None | About 5 contracts, about 90–290 lines each |
 | Time to launch | Sooner | Later by the build and audit time, unless the contracts are added after launch |
 | Can Poppie code block borrowing? | No | Yes, if a contract has a bug, until it is removed |
 | Integrators | Call Euler directly | Must batch each borrow with the fee (Poppie's SDK does this) |
@@ -43,7 +43,7 @@ Both designs reuse Poppie's audited BSC oracle unchanged and the standard Euler 
 | G8 | **Issuer maintenance windows** | Issuer's own pause reverts on-chain; app and SDK block the rest | Also enforced on-chain where the issuer doesn't pause | Marginal |
 | G9 | **Origination fee** | Only charged through Poppie's app and SDK | Charged on every borrow | Peripheral (revenue) |
 | G10 | **Flash loans** | On or off; paused with the hub pause if D15 is used | On, off or paused (no flash fee) | Marginal |
-| G11 | **One account too large** | Alert only | Optional per-account cap (easy to dodge) | Marginal |
+| G11 | **One account too large** | Alert only | Optional per-sub-account cap in a hub, checked on borrow (easy to dodge) | Marginal |
 | G12 | **Cap upkeep** | Borrow caps raised daily by an automated, bounded key; users can hit "cap reached" on busy days | No daily raises; large borrows may wait for the next hour | Peripheral |
 
 **Why limits set in advance matter.** In April 2026 an attacker forged about $292M of a bridged token and borrowed about $230M from Aave against it within minutes. A multisig takes minutes to hours to sign. So in both designs the real bound on a loss is the caps and limits already in place, not how fast the team reacts.

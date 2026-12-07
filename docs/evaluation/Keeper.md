@@ -39,4 +39,4 @@ Other scenarios that pass: Backed's API called only on change (`TestIssuerAPIOnl
 
 The fork suite starts one anvil per run and gives each test a snapshot that is reverted afterwards (21 tests, about 4 minutes). It needs an archive RPC for the pinned block; with the public Arbitrum RPC, set `ARB_FORK_BLOCK` to a recent block. On 2026-11-16 all 21 passed that way except `TestScaleAllCovered`, which met a real pending STRCx dividend that the fake Backed API does not mirror (an artefact of the recent block). Starting anvil was the flaky step in this environment: DNS for the RPC host sometimes resolved to an unreachable address.
 
-Open items: Linear is the source of truth (project Euler v2): keeper to production POP-77, monitor POP-78, data vendors POP-84, Reality POP-99, BSC POP-95.
+Open items: Linear is the source of truth (project Euler v2): production keeper (owner and repo undecided; oracleSystem v2 is internal test tooling) POP-77, monitor POP-78, data vendors POP-84, Reality POP-99, BSC POP-95.

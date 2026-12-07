@@ -1,6 +1,6 @@
 # Docs
 
-Poppie v2 on Arbitrum has two candidate designs: **zero-contract** (no new Poppie contracts) and **peripheral-contract** (the same core plus five small Poppie contracts). Start with `Overview.md`.
+Poppie v2 on Arbitrum was evaluated as two designs: **zero-contract** (no new Poppie contracts) and **peripheral-contract** (the same core plus five small Poppie contracts). **Decided (D19, 2026-12-01):** launch zero-contract, then add P1; P2 is parked; P3–P5 are not planned. Start with `Overview.md`.
 
 | File | Contents |
 | --- | --- |
@@ -12,6 +12,7 @@ Poppie v2 on Arbitrum has two candidate designs: **zero-contract** (no new Poppi
 | `peripheralContracts/Design.md` | What the peripheral design changes, and the specifications of contracts P1–P5 (code: `src/peripheral/capability` for P1–P2, `src/peripheral/hardening` for P3–P5; tests: `test-peripheral`, run with `FOUNDRY_PROFILE=peripheral forge test`; fork tests need `ALCHEMY_API_KEY` or `ARB_RPC`) |
 | `issuerResearch/` | Per-issuer research and findings (`xStocks.md`, `Robinhood.md`, `Reality.md`, `Dinari-Ondo.md`, which also holds the BSC findings), a one-page issuer comparison, and the HONx incident |
 | `evaluation/` | Evidence from testing: `Contracts.md` (v1 oracle and adapter, stock Euler, tests and how to run them) and `Keeper.md` (keeper prototype) |
+| `arbitrumTest/` | Arbitrum One test instances, internal testing only: `Instances.md` (addresses; C live, A and B retired; configuration stages), `Runbook.md`, and write-ups of past runs (`FirstBorrow.md`, `RealityBorrow.md`, `PeripheralDemo.md`, `RealitySplitRehearsal.md`). Test plan: POP-98 |
 | `legacy/` | Superseded material: the original evaluation brief, the BSC threat model and the earlier rebuild plan |
 
 IDs used across the docs:
@@ -22,6 +23,6 @@ IDs used across the docs:
 - **Risk metrics (R1–R10):** `zeroContracts/Design.md`, "Risk metrics".
 - **Peripheral contracts (P1–P5):** `peripheralContracts/Design.md`, "Contract specifications".
 
-The keeper code is in the oracleSystem repo, branch `v2` (`V2.md` there).
+The reference keeper is in the oracleSystem repo, branch `v2` (`V2.md` there). oracleSystem and liteUi (`admin/`, the Arbitrum admin UI) are **internal test tooling, not the production build**; the production keeper and monitor are undecided (POP-77, POP-78).
 
 Open items and planning live in Linear (project Euler v2, team Poppie).

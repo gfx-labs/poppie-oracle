@@ -6,7 +6,7 @@
 
 ## Summary
 
-- **What:** USDC lending on Euler V2 (Arbitrum) against tokenized equities, from about 100 assets at launch toward 500.
+- **What:** USDC lending on Euler V2 (Arbitrum) against tokenized equities, starting with Reality rTokens at launch (count and caps TBD, POP-70) toward 500.
 - **Contracts:** the v1 oracle and adapter, plus stock Euler (EVK, EulerRouter, Earn, `GovernorAccessControlEmergency`, `CapRiskSteward`, `HookTargetGuardian`) and Safes. Timelocks are hardening and are not used at launch (D12, D13; same as BSC, whose oracle admin is a 2-of-3 Safe with no timelock). **No new Poppie contracts.**
 - **Prices:** a keeper extended from the BSC keeper pushes one USD price per asset, used for both borrowing and liquidation, after blocking checks on the stock price and the issuer multiplier (D11).
 - **Risk:** losses are bounded by limits set in advance (supply caps, borrow-cap headroom, LTV buffers, the loss reserve). Tightening is instant through a hot key; loosening needs `MS_OPS`, apart from bounded cap raises by the cap steward.
@@ -380,7 +380,7 @@ v2 reuses the BSC keeper and extends it. What the BSC keeper does today, from it
 | Alerting | Structured logs; any ERROR log alerts by email and Discord | Keep; add the alerts in Monitoring |
 | Sequencer | — | No push while Arbitrum's sequencer is down, or within a grace period after it restarts (20 min placeholder; KEEP-17, POP-77) |
 
-A prototype of this keeper runs on an Arbitrum fork against the real xStocks contracts (oracleSystem branch `v2`; KEEP-2 to KEEP-22). It was reviewed against this section on 2026-11-16 and the differences fixed (KEEP-21).
+A reference implementation of this keeper is oracleSystem branch `v2` (KEEP-2 to KEEP-29: xStocks and Reality, fork scenarios, a VNet split rehearsal). It was reviewed against this section on 2026-11-16 and the differences fixed (KEEP-21). Since 2026-12-04 it also runs hosted against live test instance C with live Data Streams (POP-98). **It is internal test tooling, not the production build; the production keeper's owner, repo and design are undecided (POP-77).** This section specifies what any production keeper must do.
 
 ### Price sources and cross-check
 
@@ -508,7 +508,7 @@ Euler core contracts (EVC, factories, lenses, `ProtocolConfig`) are used at Eule
 Governance has three layers:
 
 1. **Poppie contracts:** three address slots.
-2. **Stock Euler contracts:** each vault's governor is Euler's `GovernorAccessControlEmergency` (proposed, D12), which splits `MS_OPS`'s powers from tighten-only emergency roles and a bounded cap steward.
+2. **Stock Euler contracts:** each vault's governor is Euler's `GovernorAccessControlEmergency` (decided, D12), which splits `MS_OPS`'s powers from tighten-only emergency roles and a bounded cap steward.
 3. **Back-end keys:** the keeper, plus keys that can only tighten or raise caps within bounds.
 
 ### 1. Poppie contracts: three address slots [v1]
@@ -528,13 +528,13 @@ The oracle and adapter have no role system. Each slot holds one address, which m
 | Option | Bound | Cost |
 | --- | --- | --- |
 | A. Safe | None. Hardware wallets, independent calldata checks, alerts on every admin event | — |
-| B. Timelock (proposer: Oracle Safe; canceller: a second Safe) | Nothing lands before the delay; any call can be cancelled | Every `adminSetPrice`, including gaps beyond the breaker and re-seeds after a pause, waits for the delay; those names stay stale longer. Emergency `pauseAssets` needs an instant holder: an on-call role in the keeper Safe (D14) |
+| B. Timelock (proposer: Oracle Safe; canceller: a second Safe) | Nothing lands before the delay; any call can be cancelled | Every `adminSetPrice`, including gaps beyond the breaker and re-seeds after a pause, waits for the delay; those names stay stale longer. Emergency `pauseAssets` needs an instant holder: the keeper key (D14) or a separate on-call key |
 
 **Decided for launch: option A (D13, 2026-12-01).** The timelock only bounds a compromised Oracle Safe (hardening, High) and makes every gap fix wait. BSC runs a plain 2-of-3 Safe with no timelock. Compromise is mitigated off-chain: signer hygiene, decoded and simulated review, alerts on every admin call. The one argument that could make a timelock a capability is a public, on-chain notice period for depositors and integrators, which off-chain code can't give; revisit if a partner (for example Euler's listing perspectives) requires it. P3 (peripheral design) stays an option for fast and bounded fixes.
 
 ### 2. Stock Euler governance
 
-**Proposed (D12):** every hub's and escrow's `governorAdmin` is Euler's `GovernorAccessControlEmergency` (`evk-periphery` `96b83f8`) rather than `MS_OPS` directly. It forwards governance calls by per-function role:
+**Decided (D12):** every hub's and escrow's `governorAdmin` is Euler's `GovernorAccessControlEmergency` (`evk-periphery` `96b83f8`) rather than `MS_OPS` directly. It forwards governance calls by per-function role:
 
 | Role | Holder | Allows |
 | --- | --- | --- |
@@ -700,7 +700,7 @@ There is no on-chain notice period unless D12 is timelocked, in which case each 
 
 | Phase | Scope | Gate to next phase |
 | --- | --- | --- |
-| 0 | Keeper extended from BSC (multiplier and stock-price gates, per-issuer rules, chunking): **prototyped** on an Arbitrum fork against the real xStocks contracts (KEEP-2 to KEEP-22); remaining keeper work: POP-77. Fork test that a third party can liquidate through Enso (liquidate, unwrap, sell, repay): POP-70. EVK harness and Arbitrum fork tests of stale-price and cap behaviour: POP-33. Earn accepting the hubs, 300+ LTV entries in one hub, and the `ProtocolConfig` values are checked (`test-peripheral/fork/EulerForkChecks.t.sol`). (A real xStocks multiplier change through the router and adapter already passes: `eval/fork/`) | All pass; issuer questions answered; exit route confirmed per name |
+| 0 | Keeper extended from BSC (multiplier and stock-price gates, per-issuer rules, chunking): **reference implementation** in oracleSystem `v2` (internal test tooling, KEEP-2 to KEEP-29), running against test instance C; the production keeper (owner and repo undecided): POP-77. Fork test that a third party can liquidate through Enso (liquidate, unwrap, sell, repay): POP-70. EVK harness and Arbitrum fork tests of stale-price and cap behaviour: POP-33. Earn accepting the hubs, 300+ LTV entries in one hub, and the `ProtocolConfig` values are checked (`test-peripheral/fork/EulerForkChecks.t.sol`). (A real xStocks multiplier change through the router and adapter already passes: `eval/fork/`) | All pass; issuer questions answered; exit route confirmed per name |
 | 1 (Reality names; count and caps TBD) | Prime hub plus 3 band hubs; both Earn vaults | Check script passes; alerts live; Reality exit route confirmed (POP-70) |
 | 2 (→ 500 assets) | More names; more hubs per band if needed | — |
 
@@ -744,11 +744,11 @@ Ranked by likely impact. The peripheral design keeps items 1–6, changes 7–9 
 8. **`MS_OPS` signing load.** It signs every risk change and every corporate action, so fatigue is a real risk. Every batch is reviewed decoded and simulated.
 9. **Single admin and keeper for all names.** One incident affects every asset. Accepted for simplicity (D7).
 10. **`MS_OPS` holds all structural power.** It can repoint routes, install hooks and change rates, instantly unless D12 is timelocked. Users must trust its signers.
-11. **Single keeper address.** Several processes share one key, which needs careful nonce coordination, and a stolen key can pause every asset. The preferred keeper Safe with push-only Roles (D14) fixes both.
+11. **Single keeper address.** Several processes share one key, which needs careful nonce coordination, and a stolen key can pause every asset. Accepted (D14): one KMS-held key with IAM limited to the keeper, KMS audit-log alerts and a rehearsed `setKeeper` failover (POP-77, POP-78). A keeper Safe was rejected.
 12. **No per-hour or per-account controls on-chain.** Borrowing bursts are bounded only by cap headroom (P1 is the only fix). Accounts can't be frozen. Sanctioned direct callers are blocked only by the issuer tokens' and USDC's own lists.
 13. **The Oracle Safe is fast but unbounded** (D13: a plain Safe, as on BSC). Bounding it (a timelock or P3) is hardening, High, and not planned at launch; the monitor alerts on every admin call (POP-78).
 
-Open items: Linear is the source of truth (project Euler v2). Blockers: POP-70 (go/no-go), POP-84 (data), POP-50, POP-43, POP-55 (decisions), POP-97 (code on origin).
+Open items: Linear is the source of truth (project Euler v2). Blockers: POP-70 (go/no-go), POP-84 (data), POP-50, POP-43, POP-55 (decisions), POP-77 (production keeper: owner and repo undecided), POP-78 (security alerts).
 
 ## Expectations for integrators
 

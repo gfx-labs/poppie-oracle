@@ -2,7 +2,7 @@
 
 *Nov 16, 2026. Comparison with the alternative: `docs/Overview.md`. Full detail: `docs/peripheralContracts/Design.md`.*
 
-*Status, Nov 17, 2026: P1–P5 are implemented, with unit, invariant and fork tests (mock EVK; 5 fork tests at pinned Arbitrum block 525105000). EVK integration is unverified and the contracts are not audited. Nov 30: code split into `capability/` and `hardening/`, with P1 and P2 composed of feature modules; no behaviour change except P2's new per-escrow `skim` block.*
+*Status, Nov 17, 2026: P1–P5 are implemented, with unit, invariant and fork tests (mock EVK; 5 fork tests at pinned Arbitrum block 525105000). The contracts are not audited, and there is no EVK harness yet (POP-33). Nov 30: code split into `capability/` and `hardening/`, with P1 and P2 composed of feature modules; no behaviour change except P2's new per-escrow `skim` block. Dec 7: P1 and P2 run live on real EVK vaults on test instance C (POP-98); under D19 none ships at launch, P1 comes next, P2 is parked, P3–P5 are not planned.*
 
 ## What it is
 
@@ -53,7 +53,7 @@ Hardening tier (P3, P4, P5), each with a stock alternative:
 
 ## Cons
 
-- About five contracts to write, test and audit.
+- About five contracts to audit (all are written).
 - A bug in a Poppie hook can block borrowing or deposits until the hook is removed, which also removes its protection.
 - Every borrow must be batched with the fee (the SDK does this).
 - More keys to secure.
