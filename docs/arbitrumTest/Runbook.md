@@ -237,7 +237,7 @@ The file must use LF line endings: a trailing `\r` breaks authentication when sh
   - 26 of the readable feeds appear nowhere in our config.
 - **What this means:** with these keys, the configured v11 feeds can't price AAPLx, rAAPL or rNVDA. The options:
   - Ask Chainlink to entitle the configured v11 feed IDs (preferred; still open, POP-84).
-  - For dev only, point the assets at the readable v8 feeds. v8 has a single feed with no extended or overnight sessions, and the keeper selects the schema from the feed-ID prefix. **This is what instance C does** (2026-12-03): `deployments/arbitrum-c-assets.json` and oracleSystem `POPPIE_DEV_FEED_OVERRIDES` (POP-104).
+  - For dev only, point the assets at the readable v8 feeds. v8 has a single feed with no extended or overnight sessions, and the keeper selects the schema from the feed-ID prefix. Instance C did this from 2026-12-03. Since 2026-12-07 (POP-98), every name carries both its v11 session feeds and its v8 all-hours feed. The keeper prices from whichever one the keys can read, so no override is needed (`deployments/arbitrum-reality-assets.json`).
 
 **Candlestick API (`priceapi.dataengine.chain.link`):**
 - Login is `POST /api/v1/authorize` with `login=<STREAMS_USER_ID>`, `password=<CANDLESTICK_API_KEY>`. It returns a JWT valid for 24 h.
