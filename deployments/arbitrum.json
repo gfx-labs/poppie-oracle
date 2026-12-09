@@ -441,7 +441,7 @@
           },
           "feedV8": "",
           "escrow": "0x49fc2987FEb0f0A68fF051e5FF9FF4d8a2e8186c",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rAMD",
@@ -713,7 +713,7 @@
           },
           "feedV8": "",
           "escrow": "0x74E32e7A271943630b3e03bdB1B208c1C18DE2cD",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rCSCO",
@@ -793,7 +793,7 @@
           },
           "feedV8": "",
           "escrow": "0xb4dc6F549eEd8Bb67A040581D22C2aB632663491",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rFLHY",
@@ -921,7 +921,7 @@
           },
           "feedV8": "",
           "escrow": "0x3b6513Eda3079a579470ed1708c5FFe2C7E032FC",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rIBM",
@@ -969,7 +969,7 @@
           },
           "feedV8": "",
           "escrow": "0x22eA6260Ee1b4b27F44c601EADea37c12E29420C",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rIREN",
@@ -1161,7 +1161,7 @@
           },
           "feedV8": "",
           "escrow": "0x6f2Def3E423c2f5c1E1FF264B52aFDfe92002438",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rNBIS",
@@ -1177,7 +1177,7 @@
           },
           "feedV8": "",
           "escrow": "0x5b41d7C03A9610Fd73470C78eC9B14743f7a112F",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rNFLX",
@@ -1241,7 +1241,7 @@
           },
           "feedV8": "",
           "escrow": "0xd4453DbA84C0AD1FF64e62d8f8d76B97F2f05d22",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rORCL",
@@ -1353,7 +1353,7 @@
           },
           "feedV8": "",
           "escrow": "0x1FeC4967d89764623f28E017A1a77CA7e74909Fa",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rSGOV",
@@ -1401,7 +1401,7 @@
           },
           "feedV8": "",
           "escrow": "0x1CAA3B6a4cC14fD862D60446A7f92036b610D8AD",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rSMCI",
@@ -1449,7 +1449,7 @@
           },
           "feedV8": "",
           "escrow": "0x7C09390f8E7884fbd200Fc583dD59f97eE9d479E",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rSPCX",
@@ -1513,7 +1513,7 @@
           },
           "feedV8": "",
           "escrow": "0x8F63D47f918686515fFedEF6b8C685Be73417970",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rTSLA",
@@ -1545,7 +1545,7 @@
           },
           "feedV8": "",
           "escrow": "0x1Be78d366008e506Aa5Cc14B3AADed181acC4b5c",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rTTWO",
@@ -1625,7 +1625,7 @@
           },
           "feedV8": "",
           "escrow": "0x9218c8F3913d0F172b65049FB5bf715F45ffD7d3",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rV",
