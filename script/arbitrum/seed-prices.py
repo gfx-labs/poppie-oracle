@@ -7,9 +7,14 @@ scripts/v2/gen_arbitrum_reality.py) and the Streams dev keys from ../oracleSyste
 
 For each ticker it reads every feed the asset has (v8 all-hours `single`, v11 `reg`/`ext`/`on`).
 A session feed counts only in its own session (outside it, v11 reports carry the current market
-status with the feed's stale last price), as in the keeper. With no feed in session (market
-closed), it takes the first readable of single, reg, ext (the last regular or extended-hours
-price); an overnight-only reading out of session is not used (it can be several % stale). Where the Candlestick API covers the ticker, the price is cross-checked
+status with the feed's stale last price), as in the keeper. An in-session feed must pass the
+keeper's input checks (POP-108, Chainlink's 24/5 guide): a non-zero mid that changed within the
+session's limit (lastSeenTimestampNs; --mid-max-age) and, for v11, a bid/ask spread within the
+session's limit. If a feed is in session but fails a check, the ticker is refused, not seeded
+from another feed. With no feed in session (market closed), it takes the first readable non-zero
+of single, reg, ext (the last regular or extended-hours price, labelled `closed` with its mid
+age); an overnight-only reading out of session is not used (it can be several % stale). A market
+status of 0 (unknown) is refused. Where the Candlestick API covers the ticker, the price is cross-checked
 against its latest close; a mismatch above --tolerance means a feed is mapped to the wrong
 ticker, and the script exits non-zero. Tickers with no readable feed are listed and left out:
 they stay unseeded on the oracle until a feed is entitled (POP-84).
@@ -34,7 +39,8 @@ def load_env(path):
 
 
 def streams_latest(user, secret, feed):
-    """(mid18, observationsTimestamp, marketStatus) or None when the keys can't read the feed."""
+    """Decoded latest report as a dict (mid, obs, status, last_seen, bid, ask; bid/ask None for v8),
+    or None when the keys can't read the feed. Word positions per Chainlink's v8 / v11 schemas."""
     path = "/api/v1/reports/latest?feedID=" + feed
     ts = str(int(time.time() * 1000))
     msg = f"GET {path} {hashlib.sha256(b'').hexdigest()} {user} {ts}"
@@ -51,21 +57,60 @@ def streams_latest(user, secret, feed):
     off = int.from_bytes(data[96:128], "big")
     n = int.from_bytes(data[off:off + 32], "big")
     blob = data[off + 32:off + 32 + n]
-    if feed.startswith("0x0008"):  # v8: midPrice at word 7
-        if len(blob) < 288:
-            raise ValueError(f"{feed}: short v8 report")
-        mid = int.from_bytes(blob[224:256], "big")
-    elif feed.startswith("0x000b"):  # v11: midPrice at word 6
-        if len(blob) < 448:
-            raise ValueError(f"{feed}: short v11 report")
-        mid = int.from_bytes(blob[192:224], "big")
+
+    def w(i, signed=False):
+        return int.from_bytes(blob[i * 32:(i + 1) * 32], "big", signed=signed)
+
+    if feed.startswith("0x0008"):  # v8: lastUpdateTimestamp 6, midPrice 7, marketStatus 8
+        if len(blob) != 288:
+            raise ValueError(f"{feed}: v8 report is {len(blob)} bytes, want 288")
+        d = {"mid": w(7, True), "last_seen": w(6) / 1e9, "status": w(8), "bid": None, "ask": None, "v8": True}
+    elif feed.startswith("0x000b"):  # v11: mid 6, lastSeenTimestampNs 7, bid 8, ask 10, marketStatus 13
+        if len(blob) != 448:
+            raise ValueError(f"{feed}: v11 report is {len(blob)} bytes, want 448")
+        d = {"mid": w(6, True), "last_seen": w(7) / 1e9, "status": w(13), "bid": w(8, True), "ask": w(10, True), "v8": False}
     else:
         raise ValueError(f"{feed}: unknown schema")
-    return mid, int(rep["observationsTimestamp"]), int.from_bytes(blob[-32:], "big")
+    d["obs"] = int(rep["observationsTimestamp"])
+    return d
 
 
 # Market status each feed kind serves (v8: 2 = open; v11: 1 pre, 2 regular, 3 post, 4 overnight).
 SERVES = {"single": {2}, "reg": {2}, "ext": {1, 3}, "on": {4}}
+# The keeper's defaults (oracleSystem pkg/config: POPPIE_MID_STALENESS_*, POPPIE_MAX_SPREAD_*,
+# POPPIE_FEED_FRESHNESS), by session: regular, extended (pre + post), overnight.
+MID_MAX_AGE = {"regular": 300, "extended": 900, "overnight": 900}
+MAX_SPREAD = {"regular": 0.01, "extended": 0.03, "overnight": 0.05}
+REPORT_MAX_AGE = 600
+
+
+def session_of(r):
+    if r["v8"]:
+        return "regular"
+    return {1: "extended", 2: "regular", 3: "extended", 4: "overnight"}.get(r["status"])
+
+
+def spread(r):
+    """(ask - bid) / mid, or None when not computable (v8, a zero bid/ask, a crossed book, zero mid)."""
+    if r["bid"] is None or r["bid"] <= 0 or r["ask"] <= 0 or r["ask"] < r["bid"] or r["mid"] <= 0:
+        return None
+    return (r["ask"] - r["bid"]) / r["mid"]
+
+
+def check(r, now, mid_scale):
+    """None when an in-session report passes the keeper's checks, else the reason."""
+    s = session_of(r)
+    if now - r["obs"] > REPORT_MAX_AGE:
+        return f"report {now - r['obs']:.0f}s old"
+    if r["mid"] <= 0:
+        return "zero mid"
+    lim = MID_MAX_AGE[s] * mid_scale
+    if now - r["last_seen"] > lim:
+        return f"mid unchanged for {now - r['last_seen']:.0f}s (limit {lim:.0f}s, {s})"
+    sp = spread(r)
+    if sp is not None and sp > MAX_SPREAD[s]:
+        return f"spread {sp:.3%} (limit {MAX_SPREAD[s]:.0%}, {s})"
+    return None
 
 
 def candle_token(user, key):
@@ -97,12 +142,14 @@ def main():
     ap.add_argument("--tickers", help="comma-separated subset (default: every asset)")
     ap.add_argument("--out", required=True)
     ap.add_argument("--tolerance", type=float, default=0.02)
+    ap.add_argument("--mid-max-age-scale", type=float, default=1.0,
+                    help="multiply the keeper's mid staleness limits (e.g. 3 to seed quiet names)")
     a = ap.parse_args()
     env = load_env(a.env)
     user, secret, ckey = env["STREAMS_USER_ID"], env["STREAMS_SECRET"], env["CANDLESTICK_API_KEY"]
     want = set(a.tickers.upper().split(",")) if a.tickers else None
     tok = candle_token(user, ckey)
-    out, bad, unreadable = {}, [], []
+    out, bad, unreadable, rejected = {}, [], [], []
     for x in json.load(open(a.assets))["assets"]:
         t = x["ticker"]
         if want and t not in want:
@@ -117,27 +164,44 @@ def main():
         if not reads:
             unreadable.append(t)
             continue
-        live = [(r[1], k) for k, r in reads.items() if r[2] in SERVES[k]]
-        fallback = [k for k in ("single", "reg", "ext") if k in reads]
-        if not live and not fallback:
-            unreadable.append(t + "(overnight only)")
+        now = time.time()
+        in_session = {k: r for k, r in reads.items() if r["status"] in SERVES[k]}
+        if not in_session and any(r["status"] == 0 for r in reads.values()):
+            rejected.append(f"{t}(market status unknown)")  # as the keeper: market_status_unknown
             continue
-        kind = max(live)[1] if live else fallback[0]
-        best = (reads[kind][0], reads[kind][1], kind)
-        mid, obs, kind = best
+        if in_session:
+            why = {k: check(r, now, a.mid_max_age_scale) for k, r in in_session.items()}
+            passing = [k for k, w in why.items() if w is None]
+            if not passing:
+                rejected.append(f"{t}(" + "; ".join(f"{k}: {w}" for k, w in sorted(why.items())) + ")")
+                continue
+            kind = max(passing, key=lambda k: (in_session[k]["last_seen"], in_session[k]["obs"]))
+            label = kind
+        else:
+            fallback = [k for k in ("single", "reg", "ext") if k in reads and reads[k]["mid"] > 0]
+            if not fallback:
+                unreadable.append(t + "(overnight only)" if "on" in reads else t + "(zero mid)")
+                continue
+            kind, label = fallback[0], fallback[0] + "/closed"
+        r = reads[kind]
+        mid = r["mid"]
+        sp = spread(r)
+        sp_s = f" spread={sp:.3%}" if sp is not None else ""
         c, ct = candle_last(tok, t)
         if c:
             dev = abs(mid - c) / c
             ok = dev <= a.tolerance
-            check = f"candle ${c / 1e18:>10.4f} dev={dev:.4%} {'ok' if ok else 'MISMATCH'}"
+            xcheck = f"candle ${c / 1e18:>10.4f} dev={dev:.4%} {'ok' if ok else 'MISMATCH'}"
             if not ok:
                 bad.append(t)
         else:
-            check = "no candlestick cross-check"
-        print(f"{t:6} {kind:6} ${mid / 1e18:>10.4f} age={int(time.time()) - obs:>7}s  {check}")
+            xcheck = "no candlestick cross-check"
+        print(f"{t:6} {label:11} ${mid / 1e18:>10.4f} mid_age={now - r['last_seen']:>8.0f}s{sp_s}  {xcheck}")
         out[t] = str(mid)
     json.dump(out, open(a.out, "w"), indent=1)
     print(f"seeded {len(out)}; unreadable with these keys ({len(unreadable)}): {','.join(unreadable)}", file=sys.stderr)
+    if rejected:
+        print(f"refused by the keeper's input checks ({len(rejected)}): {', '.join(rejected)}", file=sys.stderr)
     if bad:
         sys.exit(f"feed/ticker mismatch: {bad}")
 
