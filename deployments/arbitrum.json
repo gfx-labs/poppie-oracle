@@ -393,7 +393,7 @@
           },
           "feedV8": "",
           "escrow": "0x081bbb3F8AA02016b10B172eF79FB9950bc74276",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rADBE",
@@ -409,7 +409,7 @@
           },
           "feedV8": "",
           "escrow": "0x1Ee5C6862B5DD33d274704D368dc9CA649429093",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rAIQ",
@@ -425,7 +425,7 @@
           },
           "feedV8": "",
           "escrow": "0x2E14af7d4A373FF49A88cb92784B27f6DF01c711",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rAMC",
@@ -489,7 +489,7 @@
           },
           "feedV8": "",
           "escrow": "0x1D32Fc2cf9493AB65c2E6D45eadc422358a790Fc",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rARM",
@@ -505,7 +505,7 @@
           },
           "feedV8": "",
           "escrow": "0xEe5531bC3D63F08F36F42957a0c1bcA076F3465d",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rASML",
@@ -569,7 +569,7 @@
           },
           "feedV8": "",
           "escrow": "0xCB09fA9dDb0a87cAE002C5F132B2e7FCa48662e6",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rBLSH",
@@ -681,7 +681,7 @@
           },
           "feedV8": "0x0008bc069ce02daf358e485a89201f01e6bf84aefdfeadde76aea9e32ef48f39",
           "escrow": "0x9cFe080e6C15C25B42558F299DC95F23490DFd9D",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rCRCL",
@@ -729,7 +729,7 @@
           },
           "feedV8": "",
           "escrow": "0x0d37a363f558BD326daCa2A1b7a0354f0E329Cf3",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rDELL",
@@ -745,7 +745,7 @@
           },
           "feedV8": "",
           "escrow": "0xBF8e7FeAa48459F2b6D98079d9a4A2917B7Afd68",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rEBAY",
@@ -761,7 +761,7 @@
           },
           "feedV8": "",
           "escrow": "0xe5ABbF3651EdFaf14d725141e409BBDBee647c48",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rEWJ",
@@ -777,7 +777,7 @@
           },
           "feedV8": "",
           "escrow": "0x507e7C99A5Cbd6dE7CfEB51445101469BBd7A3CA",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rEWY",
@@ -809,7 +809,7 @@
           },
           "feedV8": "",
           "escrow": "0x8191Ecb1Bb21f0EbA39E9b5493D95Cd635AC5916",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rGDX",
@@ -825,7 +825,7 @@
           },
           "feedV8": "",
           "escrow": "0x75be7bABEAD6891614C20096d241c62e0472777D",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rGLD",
@@ -873,7 +873,7 @@
           },
           "feedV8": "",
           "escrow": "0xC74A0c80A5f22E17c794FeE9C51F05608123A406",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rGOOGL",
@@ -985,7 +985,7 @@
           },
           "feedV8": "",
           "escrow": "0xd6678be8A30fB9Aebb76AD58E6d654Cf9a6e4c57",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rIWM",
@@ -1001,7 +1001,7 @@
           },
           "feedV8": "",
           "escrow": "0x45e0E284f85E492C09fDAf658d5D5303F5330C71",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rJPM",
@@ -1049,7 +1049,7 @@
           },
           "feedV8": "0x000827a1df383f7dc07b69296e8b1dad2d99ec5449a4d79f607d57322506931e",
           "escrow": "0x69A5BfF791abED89766569b0fF72f9109Fc2c2Ea",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rMAGS",
@@ -1065,7 +1065,7 @@
           },
           "feedV8": "",
           "escrow": "0x89124e7F0B17E36Bb1F5B9471D50d23d20190B92",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rMETA",
@@ -1097,7 +1097,7 @@
           },
           "feedV8": "0x0008ce11885a76deaf94efa91c27334788b42b0cbdfb583b5bca254c6459f81f",
           "escrow": "0x4DbDC35DEb40dA6e4a493fa131b5afc65b584E6d",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rMRVL",
@@ -1113,7 +1113,7 @@
           },
           "feedV8": "",
           "escrow": "0x07355E54581F62aB5c46e5780119343D27585b4F",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rMSFT",
@@ -1209,7 +1209,7 @@
           },
           "feedV8": "",
           "escrow": "0x3D12277848cDB82952e2dD4D89678eb5a0B73dD3",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rNVDA",
@@ -1305,7 +1305,7 @@
           },
           "feedV8": "",
           "escrow": "0x0a12BE9Cd0B592F978B718CDB13F61bc95A18C82",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rQQQ",
@@ -1337,7 +1337,7 @@
           },
           "feedV8": "",
           "escrow": "0xE363248beD4be45eD09715C07Fdc82D9daa72c91",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rRKLB",
@@ -1385,7 +1385,7 @@
           },
           "feedV8": "",
           "escrow": "0xdf2F000DDb7257A2e5B1f5Cdd3FC403810295a27",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rSLV",
@@ -1417,7 +1417,7 @@
           },
           "feedV8": "",
           "escrow": "0xf78Bc4866DF4a9F6117A43dFe10ed52aeCd95FEd",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rSMH",
@@ -1433,7 +1433,7 @@
           },
           "feedV8": "",
           "escrow": "0x284C51027632b896d4525ff5F775A36274df7182",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rSNDK",
@@ -1561,7 +1561,7 @@
           },
           "feedV8": "",
           "escrow": "0xffC60F375F25C42ca6633b6Ba5F935246F00d20D",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rUNH",
@@ -1593,7 +1593,7 @@
           },
           "feedV8": "",
           "escrow": "0x133d8cCd10Cb7bad58F60588c0dED14031B19839",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rUSFR",
@@ -1609,7 +1609,7 @@
           },
           "feedV8": "",
           "escrow": "0xDf622623D0Eb95ABaEA3ee4f98079F8d19a6180B",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rUSO",
@@ -1641,7 +1641,7 @@
           },
           "feedV8": "0x0008b3b4c755a6f5bdec6edcac5965cc9a3abd9fd6f92f9de97d608dfdea3a68",
           "escrow": "0x3799d9BB3AFDDcEAA76A17FBbfAD0d91B539A0Db",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rVTI",
@@ -1673,7 +1673,7 @@
           },
           "feedV8": "",
           "escrow": "0xb5bD37Ca07995bdbBF0196486cF012A70E7734AB",
-          "seeded": false
+          "seeded": true
         },
         {
           "symbol": "rWMT",
