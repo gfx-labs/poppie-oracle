@@ -154,7 +154,7 @@
       ]
     },
     "C-v2": {
-      "design": "v2, Reality only (POP-98): audited oracle + adapter, stock Euler, P1 HubGuard on the hub, P2 EscrowGuard on every escrow; every rToken with a production Data Streams feed listed (coverage only); no P3-P5",
+      "design": "v2, Reality only (POP-98), stage S1 = launch configuration (D19 amended 2026-12-10): audited oracle + adapter, stock Euler, P1 HubGuard on the hub (fee 0), stock (address(0), OP_SKIM) on every escrow; P2 detached; no P3-P5",
       "deployedAt": "2026-12-03",
       "deployBlock": 529909654,
       "commit": "e31643a",
@@ -167,7 +167,7 @@
         "routerGovernor": "devWallet",
         "vaultGovernor": "devWallet",
         "interestFeeReceiver": "devWallet",
-        "originationFeeReceiver": "okuAgent",
+        "originationFeeReceiver": "none (fee 0)",
         "P1": {
           "DEFAULT_ADMIN_ROLE": "devWallet",
           "GUARDIAN_ROLE": "devWallet",
@@ -187,7 +187,7 @@
       "params": {
         "P1": {
           "maxFeeBps": 100,
-          "feeBps": 50,
+          "feeBps": 0,
           "limitUsdc6": 10000000,
           "limitWindowSec": 3600,
           "flash": "off",
@@ -199,7 +199,8 @@
           "maxWindowsPerDay": 3,
           "maxPauseSec": 86400,
           "hookOps": 63,
-          "skimDisabled": "all escrows"
+          "skimDisabled": "all escrows",
+          "installed": false
         },
         "oracle": {
           "maxPriceAge": 86400,
@@ -1713,7 +1714,14 @@
       "irm": "0x7fc2C5b32b28e458C43e23AfBD02674fCD98BBdb",
       "hub": "0x1296b5d145CC0F54C23896F37570D477e22EF9Ec",
       "P1_HubGuard": "0x24D6feb47CDb9b4f177c0C3c351941dC2c0Bcd11",
-      "P2_EscrowGuard": "0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b"
+      "P2_EscrowGuard": "0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b",
+      "stage": {
+        "id": "S1",
+        "at": "2026-12-11T00:46Z",
+        "block": 532204265,
+        "hub": "P1 HubGuard, ops 20579; fee 0, 10 USDC/h (stand-in for POP-43), flash off",
+        "escrows": "stock skim block: hook config (address(0), OP_SKIM=32); P2 storage left in place"
+      }
     }
   }
 }

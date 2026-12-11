@@ -6,8 +6,8 @@
 #   N   expected reverts: borrow(max) AllCash; skim SkimDisabled (S0) or E_OperationDisabled (S1);
 #       S0: a borrow without the fee leg reverts FeeShort; S1: it succeeds
 #   G   P1 guardian pause: borrow reverts Paused, repay passes; unpause
-#   L   liquidation and seizure: cut rAAPL's LTV to 20/25 (ramp 0), the dev wallet's main account liquidates
-#       sub-account 1, takes over and repays the debt; restore 50/60; return the seized shares
+#   L   liquidation and seizure, in one atomic EVC batch: cut rAAPL's LTV to 20/25 (ramp 0), the dev wallet's main
+#       account liquidates sub-account 1, takes over and repays the debt, restores 50/60; return the seized shares
 #   E   unwind: repay, disable the controller, redeem escrow and hub shares; end state clean
 # Usage:
 #   MODE=fork script/arbitrum/c-check.sh                     anvil fork (default)
@@ -24,6 +24,7 @@ chain_init
 load_instance C
 SUPPLY=${SUPPLY:-2000000} BORROW=${BORROW:-500000}
 if [ "$MODE" = live ]; then [ "${CONFIRM:-}" = 1 ] || { echo "live mode writes to Arbitrum One: rerun with CONFIRM=1"; exit 1; }
+  SIGN+=(--gas-limit 3000000) # EVC batches: plain estimates under-provision the deferred checks; unused gas is refunded
 else cast rpc anvil_setBalance $W 0xDE0B6B3A7640000 --rpc-url $R >/dev/null; fi
 bal() { c "$1" 'balanceOf(address)(uint256)' "$2"; }
 SC=K
@@ -74,25 +75,29 @@ expect_revert G3 "borrow while paused" 'Paused()' $EVC "$BATCH_SIG" "$(batch "$(
 expect_ok G4 "repay 0.001 USDC while paused" $HUB 'repay(uint256,address)' 1000 $S1
 send G5 "P1.unpause(hub)" $P1 'unpause(address)' $HUB
 
-log "L. liquidation by LTV cut"
+log "L. liquidation by LTV cut (atomic)"
 SC=L
-send L1 "hub.setLTV(rAAPL escrow, 20/25%, ramp 0)" $HUB 'setLTV(address,uint16,uint16,uint32)' $E_RAAPL 2000 2500 0
-wait_until $(( $(now) + 2 )) # liquidation cool-off (1 s)
-mr=$(cast call $HUB 'checkLiquidation(address,address,address)(uint256,uint256)' $W $S1 $E_RAAPL --rpc-url $R | head -1 | cut -d' ' -f1)
-[ "$mr" != 0 ] || { echo "sub-account 1 is not liquidatable after the LTV cut"; exit 1; }
-note L2 "checkLiquidation maxRepay (USDC 6dp)" "$mr"
-send L3 "EVC batch: liquidate sub-account 1 (repay max), repay taken-over debt, disable controller and collateral" $EVC "$BATCH_SIG" "$(batch \
-  "$(item $EVC $ZERO "$(cast calldata 'enableController(address,address)' $W $HUB)")" \
-  "$(item $EVC $ZERO "$(cast calldata 'enableCollateral(address,address)' $W $E_RAAPL)")" \
-  "$(item $HUB $W "$(cast calldata 'liquidate(address,address,uint256,uint256)' $S1 $E_RAAPL $MAXU 0)")" \
-  "$(item $HUB $W "$(cast calldata 'repay(uint256,address)' $MAXU $W)")" \
-  "$(item $HUB $W "$(cast calldata 'disableController()')")" \
-  "$(item $EVC $ZERO "$(cast calldata 'disableCollateral(address,address)' $W $E_RAAPL)")")"
+# One EVC batch from the dev wallet (hub governor and liquidator): cut rAAPL's LTV, liquidate sub-account 1, repay
+# the debt taken over, release, restore the LTV. Atomic, because live third-party liquidators take the position
+# within seconds of a standalone LTV cut (2026-12-11: 0x139a...e45a liquidated sub-account 1 between our two txs).
+wait_until $(( $(now) + 2 )) # liquidation cool-off (1 s) since the borrow
+LQ=("$(item $HUB $W "$(cast calldata 'setLTV(address,uint16,uint16,uint32)' $E_RAAPL 2000 2500 0)")"
+    "$(item $EVC $ZERO "$(cast calldata 'enableController(address,address)' $W $HUB)")"
+    "$(item $EVC $ZERO "$(cast calldata 'enableCollateral(address,address)' $W $E_RAAPL)")"
+    "$(item $HUB $W "$(cast calldata 'liquidate(address,address,uint256,uint256)' $S1 $E_RAAPL $MAXU 1)")"
+    "$(item $HUB $W "$(cast calldata 'repay(uint256,address)' $MAXU $W)")"
+    "$(item $HUB $W "$(cast calldata 'disableController()')")"
+    "$(item $EVC $ZERO "$(cast calldata 'disableCollateral(address,address)' $W $E_RAAPL)")"
+    "$(item $HUB $W "$(cast calldata 'setLTV(address,uint16,uint16,uint32)' $E_RAAPL 5000 6000 0)")")
+expect_revert L1 "liquidate without the LTV cut (account healthy)" 'E_MinYield()' $EVC "$BATCH_SIG" "$(batch "${LQ[@]:1:6}")"
+expect_ok L2 "simulate: cut LTV, liquidate, repay, release, restore" $EVC "$BATCH_SIG" "$(batch "${LQ[@]}")"
+d0=$(c $HUB 'debtOf(address)(uint256)' $S1)
+send L3 "EVC batch: LTV 20/25, liquidate sub-account 1 (repay max, min yield 1), repay taken-over debt, release, LTV 50/60" $EVC "$BATCH_SIG" "$(batch "${LQ[@]}")"
 seized=$(bal $E_RAAPL $W)
 [ "$seized" != 0 ] || { echo "nothing seized"; exit 1; }
+note L4 "debt repaid by the liquidation (USDC 6dp)" "$(( d0 - $(c $HUB 'debtOf(address)(uint256)' $S1) ))"
 note L4 "seized rAAPL escrow shares held by the dev wallet" "$seized"
-note L4 "sub-account 1 debt after liquidation" "$(c $HUB 'debtOf(address)(uint256)' $S1)"
-send L5 "restore rAAPL LTV 50/60" $HUB 'setLTV(address,uint16,uint16,uint32)' $E_RAAPL 5000 6000 0
+[ "$(c $HUB 'LTVLiquidation(address)(uint16)' $E_RAAPL)" = 6000 ] || { echo "rAAPL LTV not restored"; exit 1; }
 send L6 "return seized shares to sub-account 1" $E_RAAPL 'transferFromMax(address,address)' $W $S1
 
 log "E. unwind"

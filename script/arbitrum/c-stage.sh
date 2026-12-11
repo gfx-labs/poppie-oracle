@@ -80,7 +80,8 @@ while IFS= read -r line; do
 done <<<"$ESC_STATE"
 if [ ${#items[@]} = 0 ]; then echo "  skip: every escrow already on $ESC_TARGET/$ESC_OPS"
 else
-  [ "$MODE" = fork ] && SIGN=(--unlocked --from $W --gas-limit 8000000)
+  # EVC batches run their status checks last, so plain estimates under-provision them; unused gas is refunded
+  if [ "$MODE" = fork ]; then SIGN=(--unlocked --from $W --gas-limit 8000000); else SIGN+=(--gas-limit 5000000); fi
   send K4 "EVC batch: setHookConfig($ESC_TARGET, $ESC_OPS) on ${#items[@]} escrows" $EVC "$BATCH_SIG" "$(batch "${items[@]}")"
 fi
 
