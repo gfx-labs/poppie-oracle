@@ -4,10 +4,11 @@
 #   MODE=live          : Arbitrum One, signer from signer.sh (GCP KMS / keystore) (human-only: on-chain writes).
 # Idempotent: rerun after Chainlink entitles more feeds to seed the names that were listed unseeded.
 #
-# 1. Retire Backed: supply/borrow caps 0 on the 5 Backed escrows and their oracle assets paused
+# 1. Retire Backed, and any Reality name dropped from the asset list (its "excluded" reason; rUSO, a PTP
+#    Reality never trades, RE-21): caps 0 on their escrows and their oracle assets paused
 #    (withdrawals and repays stay open; deposits, borrows and pricing stop).
 # 2. Seed prices for every Reality asset the dev keys can read (script/arbitrum/seed-prices.py).
-# 3. List every rToken in deployments/arbitrum-reality-assets.json (coverage only, 84 names) with
+# 3. List every rToken in deployments/arbitrum-reality-assets.json (coverage less excluded tickers, 83 names) with
 #    script-lending/ListRealityArb.s.sol: new names get oracle config, adapter base, route, escrow (skim blocked
 #    the same way as the rest: P2 in stage S0, the stock hook config in S1), hub LTV; names with a price are seeded and their escrow opened; the rest stay unseeded
 #    with a closed escrow until a feed is readable (POP-84).
@@ -24,27 +25,25 @@ ZCAP=1
 if [ "$MODE" = fork ]; then cast rpc anvil_setBalance $W 0xDE0B6B3A7640000 --rpc-url $R >/dev/null; fi # fork: gas is free
 echo "dev wallet ETH: $(cast balance -e $W --rpc-url $R)"
 
-eval "$(python3 - <<'EOF'
-import json, os
-f = os.environ.get("C_JSON")
-i = json.load(open(f)) if f else json.load(open("deployments/arbitrum.json"))["instances"]["C-v2"]
-b = [x for x in i["collateral"] if x["issuer"] == "backed"]
-print("BACKED_ASSETS=" + ",".join(x["asset"] for x in b))
-print("BACKED_ESCROWS='" + " ".join(x["escrow"] for x in b) + "'")
-EOF
-)"
+eval "$(python3 script/arbitrum/reality-lists.py --retire ${C_JSON:+--instance "$C_JSON"})"
 
-log "1. retire Backed (${BACKED_ASSETS//,/ })"
-for e in $BACKED_ESCROWS; do
+log "1. retire Backed and dropped Reality names ($RETIRE_NAMES)"
+for e in $RETIRE_ESCROWS; do
   if [ "$(cast call $e 'caps()(uint16,uint16)' --rpc-url $R | tr '\n' ' ')" != "$ZCAP $ZCAP " ]; then
-    send B1 "caps 0 on Backed escrow $e" $e 'setCaps(uint16,uint16)' $ZCAP $ZCAP
+    send B1 "caps 0 on retired escrow $e" $e 'setCaps(uint16,uint16)' $ZCAP $ZCAP
   fi
 done
-first=${BACKED_ASSETS%%,*}
-if [ -n "$first" ] && [ "$(cast call $ORACLE 'getAssetConfig(address)((bool,bool,uint16,uint16,uint40,uint40,uint128,uint128,uint40))' $first --rpc-url $R | cut -d, -f2 | tr -d ' ')" != true ]; then
-  send B2 "pause Backed oracle assets" $ORACLE 'pauseAssets(address[])' "[$BACKED_ASSETS]"
+# Pause only the oracle assets not paused yet (Backed since 12-07; a newly dropped name is not).
+unpaused=""
+for x in ${RETIRE_ASSETS//,/ }; do
+  if [ "$(cast call $ORACLE 'getAssetConfig(address)((bool,bool,uint16,uint16,uint40,uint40,uint128,uint128,uint40))' $x --rpc-url $R | cut -d, -f2 | tr -d ' ')" != true ]; then
+    unpaused="${unpaused:+$unpaused,}$x"
+  fi
+done
+if [ -n "$unpaused" ]; then
+  send B2 "pause retired oracle assets" $ORACLE 'pauseAssets(address[])' "[$unpaused]"
 else
-  echo "  skip: Backed oracle assets already paused"
+  echo "  skip: retired oracle assets already paused"
 fi
 
 log "2. seed prices"

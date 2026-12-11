@@ -8,7 +8,10 @@ Lists for script-lending/ListRealityArb.s.sol (shell-sourceable on stdout):
 
 Instance record (after ListRealityArb; its "ESCROW <token> <escrow> <seeded>" lines in --escrows):
   reality-lists.py --instance-out OUT --mode fork|live --escrows ESCROWS.txt [--instance INSTANCE.json]
-      update an existing instance: Backed collateral kept, marked retired; Reality collateral rewritten
+      update an existing instance: Backed collateral kept, marked retired; Reality collateral rewritten,
+      and a Reality name no longer in the asset list (its "excluded" reason) kept, marked retired
+  reality-lists.py --retire [--instance INSTANCE.json]
+    RETIRE_ASSETS / RETIRE_ESCROWS / RETIRE_NAMES for c-reality-only.sh step 1: Backed plus dropped Reality names
   reality-lists.py --instance-out OUT --mode fork|live --escrows ESCROWS.txt --new ADDRESSES.txt \
       --oracle .. --adapter .. --keeper .. --max-price-age .. --commit .. --deploy-block ..
       a fresh instance from DeployV2Arb's "ADDR" lines
@@ -54,6 +57,25 @@ def collateral(escrows_txt):
     return out
 
 
+def dropped(inst, today):
+    """Reality collateral on the instance whose token left the asset list: kept, marked retired."""
+    d = json.load(open(ASSETS))
+    live = {x["token"].lower() for x in d["assets"]}
+    why = d.get("excluded", {})
+    return [dict(x, retired=x.get("retired") or f"{today}: dropped from the asset list "
+                 f"({why.get(x['ticker'], 'no longer listed')}); caps 0, oracle asset paused")
+            for x in inst["collateral"] if x["issuer"] == "reality" and x["token"].lower() not in live]
+
+
+def retire_list(a):
+    """Shell-sourceable RETIRE_*: Backed plus dropped Reality names."""
+    inst = load_instance(a.instance)
+    r = [x for x in inst["collateral"] if x["issuer"] == "backed"] + dropped(inst, "")
+    print("RETIRE_ASSETS=" + ",".join(x["asset"] for x in r))
+    print("RETIRE_ESCROWS='" + " ".join(x["escrow"] for x in r) + "'")
+    print("RETIRE_NAMES='" + " ".join(x["symbol"] for x in r) + "'")
+
+
 def record(a):
     today = datetime.date.today().isoformat()
     reality = collateral(a.escrows)
@@ -84,6 +106,7 @@ def record(a):
         inst = load_instance(a.instance)
         backed = [dict(x, retired=x.get("retired") or f"{today}: Reality only (POP-98); caps 0, oracle asset paused")
                   for x in inst["collateral"] if x["issuer"] == "backed"]
+        backed += dropped(inst, today)
     inst.setdefault("design", DESIGN)  # c-stage.sh owns it after a stage change
     inst["roles"]["P2"]["groups"] = {"reality": "0x0000000000000000000000000000000000000002"}
     if backed:
@@ -97,7 +120,8 @@ def record(a):
         d["instances"]["C-v2"] = inst
         json.dump(d, open(REGISTRY, "w"), indent=2)
         print(f"wrote {REGISTRY} C-v2")
-    print(f"wrote {a.instance_out}: {len(reality)} Reality ({sum(x['seeded'] for x in reality)} seeded), {len(backed)} Backed retired")
+    print(f"wrote {a.instance_out}: {len(reality)} Reality ({sum(x['seeded'] for x in reality)} seeded), "
+          f"{len(backed)} retired (Backed and dropped Reality names)")
 
 
 def main():
@@ -109,10 +133,13 @@ def main():
     ap.add_argument("--mode", default="fork")
     ap.add_argument("--escrows")
     ap.add_argument("--new", help="DeployV2Arb ADDR lines: write a fresh instance")
+    ap.add_argument("--retire", action="store_true", help="print RETIRE_* for c-reality-only.sh step 1")
     for k in ("oracle", "adapter", "keeper", "max-price-age", "commit", "deploy-block"):
         ap.add_argument("--" + k)
     a = ap.parse_args()
-    if a.prices:
+    if a.retire:
+        retire_list(a)
+    elif a.prices:
         lists(a)
     elif a.instance_out:
         record(a)

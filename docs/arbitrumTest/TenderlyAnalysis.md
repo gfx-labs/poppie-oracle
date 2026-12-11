@@ -68,7 +68,13 @@ Pool sells simulated at block ~532.21M (`exit-depth-2026-12-11.csv`). Loss is ag
 - The "about $190k" pools are **shallow at the price**: a $5k sale loses 4.5–6.5%. As an exit they are worth about $1–3k per name per block (before arbitrage refills them).
 - **The RFQ is the exit.** Its per-trade limits are 10–40× larger than what the pools absorb at under 5% loss.
 - **RFQ payout float** (`exit-depth-2026-12-11-payout.json`): 314,661 USDC now. Its 30-day low was 249,382 (11-19). The largest one-hour outflow was 57,712 (the 371 rNVDA sale). It was topped up twice (≥ $50k) from `0x629b…2f`.
-- Proposed cap input: RFQ depth = min(per-trade max, float ÷ names that could be liquidated at once), plus pool depth at ≤ 2% loss (about $1–2k).
+- **Repeated trades** (`script/arbitrum/reality-rfq-bursts.py`, added 12-11 after Reality's answer, RE-21). Reality says the RFQ is hedge-based, not inventory-based, so it absorbs repeated trades at the per-trade limit ("10 in a row"; "millions" of repeated liquidation orders within 1–2 s). The Arbitrum record shows nothing that close (1,829 RFQ sells):
+  - never two RFQ sells in one block;
+  - longest run with gaps of 10 s or less: 4 sells over 15 s;
+  - longest run with gaps of 60 s or less: 14 sells over 264 s;
+  - largest one-hour payout outflow: $57.7k.
+  The claim is plausible, but it is not demonstrated on Arbitrum, and the payout EOA is still where the USDC comes from.
+- Proposed cap input: RFQ depth = min(per-trade max, float ÷ names that could be liquidated at once), plus pool depth at ≤ 2% loss (about $1–2k). If Reality states how fast the float is refilled, replace the float term with float + refill within the liquidation window. Until then, keep it.
 
 ## POP-78: alert fixtures
 
@@ -114,6 +120,7 @@ Add to the runbook: every Oracle Safe or `MS_OPS` transaction is run through thi
 
 ## Open
 
-- **Third-party quotes at size.** Can a liquidator's own address get a Reality quote near the per-trade max, from a non-restricted host? This is off-chain; ask Reality (POP-107). The arbitrage operators show that quote access exists for contracts.
+- **Third-party quotes at size.** Can a liquidator's own address get a Reality quote near the per-trade max, from a non-restricted host? This is off-chain; ask Reality (POP-107). The arbitrage operators show that quote access exists for contracts. Reality's 12-11 answer (RE-21) named the attestation endpoint, which quotes by shares or tokens and always executes the token amount. Whether it needs onboarding was not answered.
+- **Payout float refill.** How fast Reality tops up `0x0c4d…431e` (asked, POP-107).
 - **Weekend session (~12-19).** Rerun the payout-float and RFQ-limit reads once off-hours trading opens.
 - **Re-check B1–B3** on whichever governor is deployed (direct deploy vs factory), once POP-50 decides D12.
