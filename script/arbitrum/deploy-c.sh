@@ -4,9 +4,10 @@
 # listed unseeded with a closed escrow; rerun script/arbitrum/c-reality-only.sh to seed them later.
 #   MODE=fork (default): anvil fork of Arbitrum One, dev wallet impersonated; nothing is sent to Arbitrum.
 #                        KEEP_ANVIL=1 leaves the fork running (for the lite UI and keeper fork runs).
-#   MODE=live          : Arbitrum One, MAINNET_PRIVATE_KEY from .env (human-only: on-chain writes).
+#   MODE=live          : Arbitrum One, signer from signer.sh (GCP KMS / keystore) (human-only: on-chain writes).
 # Env:
-#   KEEPER       oracle keeper (default: address of KEEPER_PRIVATE_KEY in ../oracleSystem/.env)
+#   KEEPER       oracle keeper. Required for MODE=live (the KMS keeper address: oracleSystem
+#                `go run ./cmd/keeper-address`). MODE=fork defaults to KEEPER_PRIVATE_KEY in ../oracleSystem/.env.
 #   PRICES_FILE  {"<ticker>": "<price18>"} (default: read live now by script/arbitrum/seed-prices.py)
 #   MAX_PRICE_AGE (default 86400: test-only, so the UI works outside market hours)
 #   VERIFY       MODE=live: verify on Arbiscan afterwards (default 1; script/arbitrum/verify.sh)
@@ -17,6 +18,7 @@ MODE=${MODE:-fork} LOGS=${LOGS:-/tmp/opencode/deploy-c-$MODE}
 source script/arbitrum/lib.sh
 SYS_ENV=../oracleSystem/.env
 if [ -z "${KEEPER:-}" ]; then
+  [ "$MODE" = live ] && { echo "MODE=live needs KEEPER (the KMS keeper address)" >&2; exit 1; }
   KEEPER=$(cast wallet address --private-key "$(grep '^KEEPER_PRIVATE_KEY=' $SYS_ENV | cut -d= -f2 | tr -d '\r')")
 fi
 MAX_PRICE_AGE=${MAX_PRICE_AGE:-86400}

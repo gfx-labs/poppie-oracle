@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # POP-102: recover the dev wallet's funds from Arbitrum test instances A and B, then sunset both.
 #   MODE=fork (default): anvil fork, dev wallet impersonated; nothing is sent to Arbitrum
-#   MODE=live          : Arbitrum One, MAINNET_PRIVATE_KEY from .env (human-only: on-chain writes)
+#   MODE=live          : Arbitrum One, signer from signer.sh (GCP KMS / keystore) (human-only: on-chain writes)
 # Run from the poppieOracle root. Idempotent: every step checks state first.
 #
 # Recovery (instance A holds everything; B is empty):

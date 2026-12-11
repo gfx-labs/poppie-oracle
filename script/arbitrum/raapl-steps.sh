@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reality rAAPL listing + collateral + borrow against test instance A (RETIRED 2026-12-03, POP-102; historical).
 #   MODE=fork  (default): anvil fork, dev wallet impersonated, nothing sent to Arbitrum
-#   MODE=live           : broadcast to Arbitrum One with MAINNET_PRIVATE_KEY from .env
+#   MODE=live           : broadcast to Arbitrum One with the signer from script/arbitrum/signer.sh (GCP KMS / keystore)
 # Env: AAPL_PRICE (USD stock price, required), BORROW_USDC (6 dp, default 2000000)
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
@@ -22,7 +22,7 @@ if [ "$MODE" = fork ]; then
   R=http://127.0.0.1:8547; cast rpc anvil_impersonateAccount $W --rpc-url $R >/dev/null
   SIGN=(--unlocked --sender $W); export FOUNDRY_BROADCAST=$LOGS/broadcast FOUNDRY_CACHE_PATH=$LOGS/cache
 else
-  R=$LIVE; SIGN=(--private-key "$(getv MAINNET_PRIVATE_KEY)")
+  R=$LIVE; . "$(dirname "$0")/signer.sh"; live_signer
 fi
 run() { # name, script, profile
   echo "== $1"

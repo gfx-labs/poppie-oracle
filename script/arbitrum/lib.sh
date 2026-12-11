@@ -7,6 +7,7 @@
 #   send_as ADDR STEP DESC to sig args...    fork only: send as an impersonated account
 # Results go to $LOGS/results.tsv: instance, step, action, result.
 export PATH="$HOME/.foundry/bin:$PATH" FOUNDRY_DISABLE_NIGHTLY_WARNING=1
+. "$(dirname "${BASH_SOURCE[0]}")/signer.sh"
 getv() { grep -E "^$1=" .env | head -1 | cut -d= -f2- | tr -d '\r"'"'"' '; }
 LIVE="https://arb-mainnet.g.alchemy.com/v2/$(getv ALCHEMY_API_KEY)"
 
@@ -41,7 +42,8 @@ chain_init() {
     SIGN=(--unlocked --from $W --gas-limit 5000000); FSIGN=(--unlocked --sender $W)
     export FOUNDRY_BROADCAST=$LOGS/broadcast FOUNDRY_CACHE_PATH=$LOGS/cache
   else
-    R=$LIVE; local k; k="$(getv MAINNET_PRIVATE_KEY)"; SIGN=(--private-key "$k"); FSIGN=(--private-key "$k")
+    R=$LIVE
+    live_signer
   fi
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # POP-98: make test instance C Reality-only and list every covered Reality rToken.
 #   MODE=fork (default): anvil fork of Arbitrum One, dev wallet impersonated; nothing is sent to Arbitrum.
-#   MODE=live          : Arbitrum One, MAINNET_PRIVATE_KEY from .env (human-only: on-chain writes).
+#   MODE=live          : Arbitrum One, signer from signer.sh (GCP KMS / keystore) (human-only: on-chain writes).
 # Idempotent: rerun after Chainlink entitles more feeds to seed the names that were listed unseeded.
 #
 # 1. Retire Backed: supply/borrow caps 0 on the 5 Backed escrows and their oracle assets paused

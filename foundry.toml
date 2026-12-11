@@ -78,6 +78,8 @@ remappings = [
 #   FOUNDRY_PROFILE=peripheral forge test
 [profile.peripheral]
 test = "test-peripheral"
+# Go<->Solidity digest vector for the keeper account (POP-110), from oracleSystem pkg/keeperaccount.
+fs_permissions = [{ access = "read", path = "./test-peripheral/fixtures" }]
 cache_path = "cache/peripheral"
 out = "out/peripheral"
 remappings = [
