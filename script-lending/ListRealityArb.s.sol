@@ -12,8 +12,10 @@ import {RealityIssuer} from "./issuers/RealityIssuer.sol";
 
 /// @notice List Reality rTokens on an existing Arbitrum test instance (C, POP-98), idempotently:
 ///   - not configured on the oracle: configure (breaker 20%, cumulative 30%), register the base on the adapter,
-///     route rToken/USD to the adapter, create the escrow (P2 hook, group Reality, skim disabled, resolved vault,
-///     hub LTV 50/60). Escrow supply cap: 10 tokens when seeded, 0 otherwise.
+///     route rToken/USD to the adapter, create the escrow (skim blocked, resolved vault, hub LTV 50/60).
+///     Skim block per HOOK_MODE: `p2` (stage S0: P2 hook, group Reality, setSkimDisabled) or `stock` (stage S1,
+///     the launch configuration: hook config (address(0), OP_SKIM), no hook target). c-reality-only.sh reads the
+///     mode from the chain, so a rerun after c-stage.sh keeps every escrow in the instance's stage. Escrow supply cap: 10 tokens when seeded, 0 otherwise.
 ///   - configured but unseeded, with a price: adminSetPrice (equity x uiMultiplier) and open the escrow cap.
 /// Names nobody can price yet (feeds not entitled, POP-84) are listed unseeded with a zero cap; rerun with a
 /// price later to seed them. The keeper skips them as `unseeded` until then.
@@ -22,8 +24,10 @@ import {RealityIssuer} from "./issuers/RealityIssuer.sol";
 ///   ESCROWS   existing escrow per rToken, or the zero address
 ///   PRICES18  equity price, 18 dp, or 0 (no readable feed: stays unseeded)
 ///   ORACLE, ADAPTER, ROUTER, HUB, P2
+///   HOOK_MODE p2 (default) | stock
 contract ListRealityArb is Script {
     uint32 internal constant ESCROW_OPS = 63; // DEPOSIT|MINT|WITHDRAW|REDEEM|TRANSFER|SKIM
+    uint32 internal constant OP_SKIM = 32;
     uint16 internal constant BREAKER_BPS = 2000;
     uint16 internal constant CUM_CAP_BPS = 3000;
     uint16 internal constant LTV_BORROW = 5000;
@@ -38,6 +42,7 @@ contract ListRealityArb is Script {
     address[] internal assets;
     address[] internal escrows;
     uint256[] internal prices;
+    bool internal stock; // HOOK_MODE=stock: (address(0), OP_SKIM) on every escrow, P2 not used
 
     function run() external {
         require(block.chainid == ArbAddresses.CHAIN_ID, "not Arbitrum One");
@@ -49,6 +54,9 @@ contract ListRealityArb is Script {
         assets = vm.envAddress("ASSETS", ",");
         escrows = vm.envAddress("ESCROWS", ",");
         prices = vm.envUint("PRICES18", ",");
+        string memory mode = vm.envOr("HOOK_MODE", string("p2"));
+        stock = keccak256(bytes(mode)) == keccak256("stock");
+        require(stock || keccak256(bytes(mode)) == keccak256("p2"), "HOOK_MODE must be p2 or stock");
         require(assets.length == escrows.length && assets.length == prices.length, "list lengths");
 
         vm.startBroadcast();
@@ -92,9 +100,13 @@ contract ListRealityArb is Script {
         router.govSetConfig(a, ArbAddresses.USD, address(adapter));
         e = IGenericFactory(ArbAddresses.EVAULT_FACTORY).createProxy(address(0), true, abi.encodePacked(a, address(0), address(0)));
         IEVault(e).setCaps(ZERO_CAP, 0); // opened by _seed
-        p2.setEscrow(e, RealityIssuer.P2_GROUP);
-        p2.setSkimDisabled(e, true);
-        IEVault(e).setHookConfig(address(p2), ESCROW_OPS); // configure first, then hook
+        if (stock) {
+            IEVault(e).setHookConfig(address(0), OP_SKIM); // stock skim block (stage S1, launch configuration)
+        } else {
+            p2.setEscrow(e, RealityIssuer.P2_GROUP);
+            p2.setSkimDisabled(e, true);
+            IEVault(e).setHookConfig(address(p2), ESCROW_OPS); // configure first, then hook
+        }
         router.govSetResolvedVault(e, true);
         hub.setLTV(e, LTV_BORROW, LTV_LIQ, 0);
     }
@@ -113,8 +125,12 @@ contract ListRealityArb is Script {
             require(oracle.getAssetConfig(a).configured, "configured");
             require(e.asset() == a && e.oracle() == address(0), "escrow");
             (address ht, uint32 ops) = e.hookConfig();
-            require(ht == address(p2) && ops == ESCROW_OPS, "escrow hook");
-            require(p2.skimDisabled(address(e)), "skim");
+            if (stock) {
+                require(ht == address(0) && ops == OP_SKIM, "escrow hook (stock skim block)");
+            } else {
+                require(ht == address(p2) && ops == ESCROW_OPS, "escrow hook (P2)");
+                require(p2.skimDisabled(address(e)), "skim");
+            }
             require(router.getConfiguredOracle(a, ArbAddresses.USD) == address(adapter), "route");
             require(router.resolvedVaults(a) == address(0), "asset resolved (PATH-2)");
             require(router.resolvedVaults(address(e)) == a, "escrow resolved");

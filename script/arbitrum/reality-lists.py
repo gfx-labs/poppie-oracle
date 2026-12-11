@@ -84,7 +84,7 @@ def record(a):
         inst = load_instance(a.instance)
         backed = [dict(x, retired=x.get("retired") or f"{today}: Reality only (POP-98); caps 0, oracle asset paused")
                   for x in inst["collateral"] if x["issuer"] == "backed"]
-    inst["design"] = DESIGN
+    inst.setdefault("design", DESIGN)  # c-stage.sh owns it after a stage change
     inst["roles"]["P2"]["groups"] = {"reality": "0x0000000000000000000000000000000000000002"}
     if backed:
         inst["roles"]["P2"]["groups"]["backed (retired)"] = "0x0000000000000000000000000000000000000001"

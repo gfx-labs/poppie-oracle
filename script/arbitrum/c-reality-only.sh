@@ -8,8 +8,8 @@
 #    (withdrawals and repays stay open; deposits, borrows and pricing stop).
 # 2. Seed prices for every Reality asset the dev keys can read (script/arbitrum/seed-prices.py).
 # 3. List every rToken in deployments/arbitrum-reality-assets.json (coverage only, 84 names) with
-#    script-lending/ListRealityArb.s.sol: new names get oracle config, adapter base, route, escrow (P2 hook,
-#    skim disabled), hub LTV; names with a price are seeded and their escrow opened; the rest stay unseeded
+#    script-lending/ListRealityArb.s.sol: new names get oracle config, adapter base, route, escrow (skim blocked
+#    the same way as the rest: P2 in stage S0, the stock hook config in S1), hub LTV; names with a price are seeded and their escrow opened; the rest stay unseeded
 #    with a closed escrow until a feed is readable (POP-84).
 # Env: PRICES_FILE {"<ticker>": "<price18>"} (default: read live now), C_JSON (fork: instance JSON).
 # Output: $LOGS/instance-c.json; MODE=live also writes deployments/arbitrum.json "C-v2".
@@ -53,7 +53,11 @@ if [ -z "${PRICES_FILE:-}" ]; then PRICES_FILE=$LOGS/prices.json; python3 script
 log "3. list Reality assets"
 python3 script/arbitrum/reality-lists.py --prices "$PRICES_FILE" ${C_JSON:+--instance "$C_JSON"} >"$LOGS/lists.env"
 source "$LOGS/lists.env"
-export ASSETS ESCROWS PRICES18 ORACLE ADAPTER ROUTER HUB P2
+# Keep new escrows in the instance's stage (c-stage.sh): P2 hook (S0) or the stock skim block (S1).
+ht=$(cast call $E_RAAPL 'hookConfig()(address,uint32)' --rpc-url $R | head -1)
+if [ "${ht,,}" = "${ZERO,,}" ]; then HOOK_MODE=stock; else HOOK_MODE=p2; fi
+echo "  escrow hook mode: $HOOK_MODE (from the rAAPL escrow)"
+export ASSETS ESCROWS PRICES18 ORACLE ADAPTER ROUTER HUB P2 HOOK_MODE
 out=$(FOUNDRY_PROFILE=arb-lending forge script script-lending/ListRealityArb.s.sol --rpc-url "$R" "${FSIGN[@]}" \
   --broadcast --slow 2>&1) || { echo "$out" | tail -40; exit 1; }
 grep -E '^ +ESCROW' <<<"$out" | sed 's/^ *//' >"$LOGS/escrows.txt"

@@ -49,7 +49,9 @@ The earlier S2 (`HookTargetGuardian`, the zero-contract config) and S3 were drop
 |---|---|
 | `script/arbitrum/deploy-c.sh` | Deploy the stack (`DeployV2Arb`), then list every Reality name (`ListRealityArb`). Seed prices come from `seed-prices.py`: it reads every feed a name has (each session feed only in its own session) and checks against the Candlestick API where it can |
 | `script/arbitrum/c-reality-only.sh` | Convert the live C: retire Backed, list the 68 new Reality names, seed whatever is readable. Idempotent; rerun to seed names as feeds are entitled. About 640 transactions and 110M gas (≈ 0.002–0.0025 ETH on Arbitrum). Fork-tested 2026-12-07 |
-| `script/arbitrum/c-cycle.sh` | One user cycle on rAAPL: supply, escrow, borrow with the fee leg, repay, unwind. Plus checks that FeeShort, AllCash and SkimDisabled block what they should |
+| `script/arbitrum/c-cycle.sh` | One user cycle on rAAPL: supply, escrow, borrow with the fee leg, repay, unwind. Plus checks that FeeShort, AllCash and SkimDisabled block what they should. Stage S0 only |
+| `script/arbitrum/c-stage.sh S0\|S1 [--check-only]` | Move C between configuration stages (POP-98): P1 `setHub` first, then one EVC batch of escrow `setHookConfig`; read back, record `C-v2.stage`. Idempotent. Live needs `CONFIRM=1`. Fork-tested 2026-12-10: S0 → S1 → S0 → S1 (89-escrow batch 2.26M gas) |
+| `script/arbitrum/c-check.sh` | The stage checklist on rAAPL, for whichever stage the chain is in: user cycle, AllCash, FeeShort (S0) or no fee leg (S1), skim (`SkimDisabled` or `E_OperationDisabled`), P1 guardian pause, liquidation by an LTV cut (20/25, then restored) with seizure, unwind and a clean end state. Live needs `CONFIRM=1`. Passed on a fork in S0 and S1, 2026-12-10 |
 | `script/arbitrum/sunset-ab.sh` | Recover A/B funds and sunset both instances |
 | `script/arbitrum/verify.sh` | Verify every contract from the deploy broadcasts on Arbiscan; `deploy-c.sh` runs it after a live deploy |
 | `script/arbitrum/state.sh A\|B\|C` | Read-only snapshot of an instance |
@@ -66,7 +68,7 @@ The earlier S2 (`HookTargetGuardian`, the zero-contract config) and S3 were drop
 2. `MODE=live script/arbitrum/deploy-c.sh`. 233 transactions, about 44M gas, about 0.001 ETH. Run it in market hours, so the seed prices are current.
 3. Fund the keeper `0xf9E5aD9959547864bD490b849D5c312C243F3064` with at least 0.02 ETH; it refuses to push below 0.005. Then start the hosted keeper (above). The local fallback is `oracleSystem/scripts/v2/local/arb-keeper-c.sh` with `RPC=https://arb1.arbitrum.io/rpc` (Reality log scans) and `LOOP=1`; never run it while the Fly machine runs.
 4. Verification runs automatically at the end of a live `deploy-c.sh`; re-run `script/arbitrum/verify.sh` if it reports a failure. In liteUi `admin/`, run `node scripts/sync-deployment.mjs`, then commit; deploy the Fly app.
-5. Optional smoke test: `MODE=live script/arbitrum/c-cycle.sh`.
+5. Optional smoke test: `MODE=live CONFIRM=1 script/arbitrum/c-check.sh` (any stage).
 6. **Reality only (POP-98):** top up the dev wallet to at least 0.004 ETH. Then run `MODE=live script/arbitrum/c-reality-only.sh` in market hours. It writes `C-v2` back into `deployments/arbitrum.json`; then resync the admin UI (`node scripts/sync-deployment.mjs` in liteUi `admin/`).
 
 ## Instance A: zero-contract (2026-11-25, commit `656bbda`)

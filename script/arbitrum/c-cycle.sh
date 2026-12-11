@@ -4,6 +4,8 @@
 #   controller, borrow + P1 origination-fee leg -> repay(max) + disableController -> redeem escrows -> redeem hub.
 # Negative checks (eth_call): borrow without the fee leg reverts FeeShort; borrow(max) reverts AllCash;
 # skim reverts SkimDisabled.
+# Stage S0 only (P2 on the escrows, P1 fee 50 bps). For any stage, with a guardian pause and a liquidation, use
+# script/arbitrum/c-check.sh.
 #   MODE=fork FORK_RPC=http://127.0.0.1:8550 C_JSON=/tmp/opencode/deploy-c-fork/instance-c.json script/arbitrum/c-cycle.sh
 #   MODE=live script/arbitrum/c-cycle.sh   (human-only: on-chain writes; needs fresh prices, dev wallet funds)
 # Env: SUPPLY (USDC 6dp, default 5000000), BORROW (default 500000; the dev wallet holds ~0.005 rAAPL)
@@ -14,6 +16,7 @@ source script/arbitrum/lib.sh
 chain_init
 load_instance C
 SUPPLY=${SUPPLY:-5000000} BORROW=${BORROW:-500000}
+[ "$(cast call $E_RAAPL 'hookConfig()(address,uint32)' --rpc-url $R | head -1 | tr A-F a-f)" = "$(tr A-F a-f <<<"$P2")" ] || { echo "C is not in stage S0: use c-check.sh"; exit 1; }
 FEE=$(( (BORROW * 50 + 9999) / 10000 ))
 bal() { c "$1" 'balanceOf(address)(uint256)' "$2"; }
 echo "hub $HUB  rAAPL escrow $E_RAAPL  fee $FEE"

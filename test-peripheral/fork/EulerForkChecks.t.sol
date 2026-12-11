@@ -4,6 +4,8 @@ pragma solidity 0.8.24;
 import {console} from "forge-std/Test.sol";
 import {ForkUtil} from "../lib/ForkUtil.sol";
 import {HubGuard} from "../../src/peripheral/capability/HubGuard.sol";
+import {EscrowGuard} from "../../src/peripheral/capability/EscrowGuard.sol";
+import {EscrowSkimBlock} from "../../src/peripheral/capability/escrow/EscrowSkimBlock.sol";
 import {IEVCSubset} from "../../src/peripheral/interfaces/IEVCSubset.sol";
 import {ISanctionsList} from "../../src/peripheral/interfaces/ISanctionsList.sol";
 import {EVKOps} from "../../src/peripheral/interfaces/IEVaultHook.sol";
@@ -29,6 +31,21 @@ interface IEVaultSubset {
     function hookConfig() external view returns (address, uint32);
     function setLTV(address collateral, uint16 borrowLTV, uint16 liquidationLTV, uint32 rampDuration) external;
     function LTVList() external view returns (address[] memory);
+}
+
+interface IEscrowSubset {
+    function setHookConfig(address target, uint32 ops) external;
+    function hookConfig() external view returns (address, uint32);
+    function deposit(uint256 amount, address receiver) external returns (uint256);
+    function withdraw(uint256 amount, address receiver, address owner) external returns (uint256);
+    function transfer(address to, uint256 amount) external returns (bool);
+    function skim(uint256 amount, address receiver) external returns (uint256);
+    function balanceOf(address) external view returns (uint256);
+}
+
+interface IERC20Subset {
+    function approve(address, uint256) external returns (bool);
+    function transfer(address, uint256) external returns (bool);
 }
 
 interface IProtocolConfigSubset {
@@ -190,5 +207,58 @@ contract EulerForkChecksTest is ForkUtil {
         (address t, uint32 o) = hub.hookConfig();
         assertEq(t, address(0));
         assertEq(o, 0);
+    }
+
+    // ── Escrow skim block: P2 (stage S0) vs the stock hook config (stage S1, the launch configuration, D19
+    //    amended 2026-12-10). B4 in part: `setHookConfig(address(0), OP_SKIM)` makes skim revert
+    //    E_OperationDisabled with no hook target, and leaves deposit, withdraw and transfer untouched. ──
+    bytes4 internal constant E_OPERATION_DISABLED = bytes4(keccak256("E_OperationDisabled()"));
+
+    function _escrow() internal returns (IEscrowSubset e) {
+        // an escrow as instance C creates them: no oracle, no unit of account, upgradeable
+        e = IEscrowSubset(IGenericFactory(EVAULT_FACTORY).createProxy(address(0), true, abi.encodePacked(USDC, address(0), address(0))));
+        deal(USDC, address(this), 10e6);
+        IERC20Subset(USDC).approve(address(e), type(uint256).max);
+    }
+
+    function _plainOps(IEscrowSubset e) internal {
+        e.deposit(2e6, address(this));
+        e.withdraw(1e6, address(this), address(this));
+        assertTrue(e.transfer(makeAddr("other"), 1e5));
+        IERC20Subset(USDC).transfer(address(e), 1e6); // a "dividend" landing on the escrow address
+    }
+
+    function test_fork_stockSkimBlock_noHookTarget() public {
+        IEscrowSubset e = _escrow();
+        e.setHookConfig(address(0), EVKOps.OP_SKIM);
+        (address t, uint32 o) = e.hookConfig();
+        assertEq(t, address(0));
+        assertEq(o, EVKOps.OP_SKIM);
+        _plainOps(e);
+        vm.expectRevert(E_OPERATION_DISABLED);
+        e.skim(1e6, address(this));
+    }
+
+    /// @dev c-stage.sh S0 -> S1 on one escrow: P2 (ops 63, skim disabled) is replaced by the stock skim block.
+    ///      P2's storage stays (inert, no longer called); the reverse swap restores the P2 behaviour.
+    function test_fork_p2ToStockSkimBlock_andBack() public {
+        IEscrowSubset e = _escrow();
+        EscrowGuard p2 = new EscrowGuard(EVC, EVAULT_FACTORY, CHAINALYSIS, 1 hours, 3, 1 days, address(this));
+        p2.setEscrow(address(e), address(2));
+        p2.setSkimDisabled(address(e), true);
+        e.setHookConfig(address(p2), 63); // S0
+        _plainOps(e);
+        vm.expectRevert(EscrowSkimBlock.SkimDisabled.selector);
+        e.skim(1e6, address(this));
+
+        e.setHookConfig(address(0), EVKOps.OP_SKIM); // S1
+        _plainOps(e);
+        vm.expectRevert(E_OPERATION_DISABLED);
+        e.skim(1e6, address(this));
+        assertTrue(p2.skimDisabled(address(e)), "P2 storage left in place");
+
+        e.setHookConfig(address(p2), 63); // back to S0
+        vm.expectRevert(EscrowSkimBlock.SkimDisabled.selector);
+        e.skim(1e6, address(this));
     }
 }
