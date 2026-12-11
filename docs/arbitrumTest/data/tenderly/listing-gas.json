@@ -1,0 +1,45 @@
+{
+ "oracle.configureAssets x100": [
+  true,
+  3000438,
+  null
+ ],
+ "oracle.configureAssets x500": [
+  true,
+  14934616,
+  null
+ ],
+ "router.govSetConfig per asset": [
+  [
+   true,
+   49230
+  ],
+  [
+   true,
+   49242
+  ],
+  [
+   true,
+   49242
+  ]
+ ],
+ "hub.setLTV (existing entry)": [
+  true,
+  48086,
+  null
+ ],
+ "hub.setLTV new entry": [
+  [
+   true,
+   92126
+  ],
+  [
+   true,
+   92139
+  ],
+  [
+   true,
+   92137
+  ]
+ ]
+}

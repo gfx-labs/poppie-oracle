@@ -56,15 +56,16 @@ def env(name):
 
 
 def http_json(url, body=None):
-    for attempt in range(5):
+    for attempt in range(8):
         try:
             req = urllib.request.Request(url, data=json.dumps(body).encode() if body else None,
                                          headers={"Content-Type": "application/json", "User-Agent": "poppie"})
             return json.load(urllib.request.urlopen(req, timeout=60))
-        except Exception:
-            if attempt == 4:
+        except Exception as e:
+            if attempt == 7:
                 raise
-            time.sleep(1 + attempt)
+            # Alchemy's free tier answers bursts with HTTP 429: back off exponentially.
+            time.sleep(min(30, 2 ** attempt) if getattr(e, "code", None) == 429 else 1 + attempt)
 
 
 def logs(key, topic0):

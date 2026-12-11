@@ -1,0 +1,13 @@
+{
+ "sell": "0x4f676ff182a99e1f6ef82a1a6a7c219115036d602a4a817e15f527979e395c31",
+ "fork_block": 532021352,
+ "taker": "0x35392d33a025414fc373c4366813b13eb85a0455",
+ "symbol": "rNVDA",
+ "quote_amount": 13996456200000000000,
+ "seized_estimate": 20000000000000000,
+ "topup": -20000000000000000,
+ "tx": "0x9402ad405af5e32d3f4625df2d289143d75f42ca6e98250deb6b7223b3fedfb8",
+ "gas": 1037982,
+ "usdc_received": 1859719356,
+ "payout_paid": 1860398956
+}

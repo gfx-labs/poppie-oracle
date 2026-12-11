@@ -1,0 +1,71 @@
+{
+ "mode": "tenderly-bundle",
+ "sell": "0x4f676ff182a99e1f6ef82a1a6a7c219115036d602a4a817e15f527979e395c31",
+ "block": 532021411,
+ "taker": "0x35392d33a025414fc373c4366813b13eb85a0455",
+ "ok": true,
+ "sims": [
+  {
+   "step": "W approves USDC",
+   "id": "ec217ba9-bfcf-4fc3-8763-d6be7cb868ed",
+   "ok": true,
+   "gas": 56041
+  },
+  {
+   "step": "hub.deposit 50 USDC",
+   "id": "ae9dc8bc-ebf9-4ae2-a457-c2e67c9c5df2",
+   "ok": true,
+   "gas": 227818
+  },
+  {
+   "step": "W approves rToken",
+   "id": "1167ca47-2ca4-42b5-af5d-46d6934606bc",
+   "ok": true,
+   "gas": 54627
+  },
+  {
+   "step": "escrow.deposit -> S1",
+   "id": "6bd91c0b-5d11-495b-b51e-439f522e42f1",
+   "ok": true,
+   "gas": 238004
+  },
+  {
+   "step": "S1 borrow + P1 fee",
+   "id": "a6536354-5017-4ad3-a226-315eba1aa809",
+   "ok": true,
+   "gas": 449514
+  },
+  {
+   "step": "adminSetPrice -70%",
+   "id": "9eab3038-bd38-4fdb-975d-b15cd541ba86",
+   "ok": true,
+   "gas": 36446
+  },
+  {
+   "step": "L rToken balance before",
+   "id": "335cca1f-0a73-4f84-9430-04cf3e83e620",
+   "ok": true,
+   "gas": 32631
+  },
+  {
+   "step": "ONE tx: liquidate + repay + redeem + RFQ sell",
+   "id": "0a072771-02cf-42a1-a50a-397917785956",
+   "ok": true,
+   "gas": 1037588
+  },
+  {
+   "step": "L USDC balance",
+   "id": "02165563-fac0-4eca-9132-aa9fbe653209",
+   "ok": true,
+   "gas": 31394
+  },
+  {
+   "step": "L rToken balance",
+   "id": "500acd7f-5094-45d6-a4ca-17f942cbcec5",
+   "ok": true,
+   "gas": 32631
+  }
+ ],
+ "usdc_after": 1869.719356,
+ "rtoken_left": 1e-08
+}

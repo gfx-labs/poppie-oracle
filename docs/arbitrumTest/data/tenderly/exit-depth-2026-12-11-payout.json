@@ -1,0 +1,12 @@
+{
+ "now": 314661.191316,
+ "min": 249381.850432,
+ "min_at": "2026-11-19T13:23:09",
+ "transfers": 2354,
+ "max_1h_outflow": 57711.609265,
+ "topups_50k_plus": 2,
+ "topup_sources": [
+  "0x629b113ddbf19c53efa775b904e93d5e3cb73b2f"
+ ],
+ "days": 30
+}

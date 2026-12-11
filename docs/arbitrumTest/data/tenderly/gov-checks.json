@@ -1,0 +1,147 @@
+{
+ "block": 532209462,
+ "governor": "0x1d7052186c0bcea501101086c7da626006b98f84",
+ "admin_timelock": "0x53f2a09e3c41af108f0fe211fe4294f1257fbd2c",
+ "wildcard_timelock": "0x50298ae773033377bbc25a1f1463b8bfac39a593",
+ "factory_min_delay_0": {
+  "ok": false,
+  "error": "execution reverted",
+  "output": "0x184774cd"
+ },
+ "cases": [
+  {
+   "case": "B1 guardian lowers borrow LTV (liq LTV unchanged)",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "sims": [
+    "5932f3f2-b18e-4f6b-bd93-aed0a845f881",
+    "e030bae8-80af-4c99-9f9f-9bdcea8f2d47",
+    "1d8635d8-b067-4e13-8439-5a421fae6400"
+   ]
+  },
+  {
+   "case": "B1 guardian lowers liquidation LTV",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": "0xea8e4eb5",
+   "sims": [
+    "6cd4cb3c-2b05-4d29-8f02-d90a78f226e9",
+    "024dc0c0-d903-4a42-9087-616367eeaaeb",
+    "07752e60-5231-4afc-89de-5ab135ded23f"
+   ]
+  },
+  {
+   "case": "B1 guardian raises borrow LTV",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": "0xea8e4eb5",
+   "sims": [
+    "4448b251-ca1e-4f87-9820-88a00d7c3af0",
+    "5f7167c3-72c8-4f90-8344-c2d28d5b8ab8",
+    "bbc6bbd7-045f-466b-876d-b42880315be8"
+   ]
+  },
+  {
+   "case": "B1 guardian lowers supply and borrow caps",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "sims": [
+    "4241ab1e-4485-4fac-ac63-e74c1c871714",
+    "50a01b4b-7c6f-41d3-b674-bbf0345eafeb",
+    "83487db1-52aa-4014-86fa-40bc4a8c8452"
+   ]
+  },
+  {
+   "case": "B1 guardian raises caps",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": "0xea8e4eb5",
+   "sims": [
+    "562a1da1-3e34-4d10-9162-bbf19c9cc9b3",
+    "48652de1-bdbe-4694-8256-de2a6d035e83",
+    "7c500199-9115-4f15-8099-eb8c945a5ead"
+   ]
+  },
+  {
+   "case": "B1/B3 guardian disables all ops (hook 0, OP_MAX-1)",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "sims": [
+    "9b50189b-fe17-4573-829c-db37e1dfef91",
+    "db320a2e-3fe5-41cd-9dad-10019a2f9e6c",
+    "f58c5dc0-969d-40e5-bd45-4e31ec352132"
+   ]
+  },
+  {
+   "case": "B3 after the emergency disable, repay reverts (E_OperationDisabled)",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": "0x750f8817",
+   "sims": [
+    "8433cdd5-36a4-4de5-9b19-5fbd236683d0",
+    "f0acd761-eb28-4b1e-9660-41929888519d",
+    "c39523f9-4c68-42df-aa95-e04b9939eff3",
+    "62acb09c-0704-43b1-9050-6925370fd81c"
+   ]
+  },
+  {
+   "case": "B3 guardian cannot undo the disable (hook 0, 0)",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": "0xea8e4eb5",
+   "sims": [
+    "b5195ccd-d42d-475f-a363-bea374e0f4ac",
+    "c2fb55a3-b97b-4dc8-8bf3-4e1ae6cee04c",
+    "627c61a3-c67d-4b17-8b57-0006cf71662e",
+    "cd1495d3-3203-4352-9c98-683fbc36335a"
+   ]
+  },
+  {
+   "case": "B1 non-guardian emergency call",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": "0xea8e4eb5",
+   "sims": [
+    "e611a14b-8419-4bd3-9cff-5bf7211e94ee",
+    "201ec6c4-4814-4df4-9935-cfa06c90e490",
+    "a6df7f80-5f19-4e05-9838-337878cf3471"
+   ]
+  },
+  {
+   "case": "B1 timelock proposer calls the governor directly (must go through the timelock)",
+   "expect_ok": false,
+   "ok": false,
+   "pass": true,
+   "error": "0xea8e4eb5",
+   "sims": [
+    "9301a612-1804-4ec9-947e-c2eb2b92d4d7",
+    "1b5c2a3b-a581-4f10-9ffd-b4ea3ba4eb49",
+    "c5c3e121-a23b-487c-9279-dbdbf56e1f82"
+   ]
+  },
+  {
+   "case": "Admin timelock schedules a cap raise (1 day min delay)",
+   "expect_ok": true,
+   "ok": true,
+   "pass": true,
+   "error": null,
+   "sims": [
+    "45355d54-1377-4b90-8a2d-316b10d8566d",
+    "1e3309ff-cbc4-4eea-8610-c045ecf1a306",
+    "e919016b-9f3d-47c5-8e5d-adc2658df541"
+   ]
+  }
+ ]
+}
