@@ -10,6 +10,7 @@
 
 - **What:** USDC lending on Euler V2 (Arbitrum) against tokenized equities, starting with Reality rTokens at launch (count and caps TBD, POP-70) toward 500.
 - **Contracts:** the v1 oracle and adapter, plus stock Euler (EVK, EulerRouter, Earn, `GovernorAccessControlEmergency`, `CapRiskSteward`) and Safes. Timelocks are hardening and are not used at launch (D12, D13; same as BSC, whose oracle admin is a 2-of-3 Safe with no timelock). **At launch, one Poppie contract: the P1 hub guard on every hub (D19, amended 2026-12-10).**
+- **Hubs: one USDC hub per issuer (D20, decided 2026-12-11).** Launch is one hub, the Reality hub, listing Reality rTokens only. Each later issuer gets its own hub. Within a hub, names are tiered by per-name LTVs and caps, not by separate hubs. See "Hubs".
 - **Prices:** a keeper extended from the BSC keeper pushes one USD price per asset, used for both borrowing and liquidation, after blocking checks on the stock price and the issuer multiplier (D11).
 - **Risk:** losses are bounded by limits set in advance (supply caps, borrow-cap headroom, LTV buffers, the loss reserve). Tightening is instant through a hot key; loosening needs `MS_OPS`, apart from bounded cap raises by the cap steward.
 - **Primary launch issuer: Reality rTokens (D10, decided 2026-12-01).** The main open risk is Reality's exit liquidity: four Uniswap pools of about $190k each, plus Reality's RFQ through UniswapX, CoW, 0x and 1inch Fusion at $12k–$96k per trade (no registration; no fill seen yet). Registered redemption needs KYB and is ruled out (RE-10, RE-19, POP-70). Launch caps are not set yet (POP-43).
@@ -18,7 +19,7 @@
 | --- | --- | --- |
 | Reuse the existing oracle | No new oracle code to audit | One price for borrowing and liquidation; pause wipes price state; one admin and one keeper address |
 | Stock Euler contracts, governed by a Safe through Euler's emergency governor | Nothing new to audit; no Poppie code in the borrow path; instant tightening by a hot key; bounded cap raises without signing | Coarse on-chain limits; no per-account controls; no borrow rate limit; Oracle Safe unbounded or fully delayed; users trust `MS_OPS`'s signers |
-| One hub per band | Deep liquidity, simple config | Lenders in a hub share every name's risk |
+| One hub per issuer; one hub (Reality) at launch | A lender's loss from one issuer failing stays in that issuer's hub; liquidation discount and rates fit the issuer's exit route; one hub to configure and monitor at launch | Lenders in a hub share every one of that issuer's names; USDC splits across hubs as issuers are added; a borrower needs one sub-account per issuer |
 | Reinvesting issuers only | No dividend handling | Smaller listable set |
 
 Euler allows at most 10 collaterals per account, so large portfolios need several sub-accounts. All numbers are proposed starting values.
@@ -46,8 +47,9 @@ Three Safes are used:
 
 ```mermaid
 flowchart LR
-  L["Lender<br/>USDC"] -- deposit --> E["Euler Earn<br/>Prime or Yield<br/>keeps perf. fee"]
-  E -- allocate --> H["Hubs<br/>Prime + band hubs<br/>keep interestFee"]
+  L["Lender<br/>USDC"] -- deposit --> E["Euler Earn<br/>(optional at launch)<br/>keeps perf. fee"]
+  L -. "or deposit directly" .-> H
+  E -- allocate --> H["Hubs<br/>one per issuer<br/>(Reality at launch)<br/>keep interestFee"]
   H -- lend --> B["Borrowers<br/>pay interest"]
   B -. interest .-> H
   H -. interest .-> E
@@ -89,40 +91,78 @@ flowchart LR
 | Criteria | Index ETF or top-50 US stock; daily volume ≥ $500M; on-chain exit depth ≥ $1M at ≤ 2% slippage; 90-day volatility ≤ 45% | All other listed names |
 | Max borrow / liquidation LTV | 70% / 75% **[Policy]** | Set by band **[Policy]** |
 | Max supply cap | 20% of exit depth **[Policy]** | 10% of exit depth **[Policy]** |
-| Listed in | Every hub | Its band's hub |
+| Listed in | Its issuer's hub | Its issuer's hub |
 
-Class and band ceilings are not stored on-chain. Euler enforces only that borrow LTV ≤ liquidation LTV, and that lowering a liquidation LTV can ramp while raising one is instant **[Euler]**.
+Class and band are **per-name LTV and cap tiers inside an issuer's hub**, not separate hubs. Their ceilings are not stored on-chain. Euler enforces only that borrow LTV ≤ liquidation LTV, and that lowering a liquidation LTV can ramp while raising one is instant **[Euler]**.
 
-Names change class by policy: promoted after 30 days meeting the criteria, demoted after 5 days failing one. Each change is one `MS_OPS` batch across all hubs **[Policy]**.
+| Band (long tail) | Profile (90-day volatility) | Max borrow / liquidation LTV **[Policy]** |
+| --- | --- | --- |
+| M1 | ≤ 60%, deep liquidity | 50% / 58% |
+| M2 | 60–90% | 45% / 52% |
+| M3 | > 90%, or thin liquidity | 35% / 42% |
+
+Names change class or band by policy: promoted after 30 days meeting the criteria, demoted after 5 days failing one. Each change is one `MS_OPS` batch on the name's hub **[Policy]**.
+
+**Reality at launch:** no Reality name meets the blue-chip criteria today. The pools lose 4.5–6.5% on a $5k sale, and the RFQ allows $12k–$96k per trade (`docs/arbitrumTest/TenderlyAnalysis.md`). So every launch name is long tail, banded by volatility, with caps sized from the RFQ limit (see "Thin liquidity and liquidations").
 
 ## Hubs
 
-- **Prime hub:** blue chips only, lowest rates, 8% max liquidation discount.
-- **Band hubs (M1–M3):** all blue chips plus every long-tail name in that band. Split a band only when one hub hits a real limit.
+**Decided (D20, 2026-12-11): one USDC hub per issuer.** Launch has one hub, the **Reality hub**, listing Reality rTokens only. Each issuer added later (xStocks, Robinhood, Dinari, Ondo; POP-72) gets its own hub. Its escrows are collateral only in that hub. Replaces the earlier Prime hub plus band hubs M1–M3 (`docs/legacy/`).
 
-| Band | Long-tail profile (90-day volatility) | Max borrow / liquidation LTV **[Policy]** | Max liquidation discount **[Euler]** |
-| --- | --- | --- | --- |
-| M1 | ≤ 60%, deep liquidity | 50% / 58% | 10% |
-| M2 | 60–90% | 45% / 52% | 15% |
-| M3 | > 90%, or thin liquidity | 35% / 42% | 20% |
+### Why per issuer, not per band
 
-Exposure rules per band hub, enforced through supply caps **[Policy]**:
+- **The issuer is the largest correlated risk.** A stolen minter key, an unbacked token, a beacon upgrade or a freeze hits every name of one issuer at once (R1, `L_issuer`). With one hub per issuer, lenders in one hub bear only that issuer's failure, and R1 for an issuer is bounded by its hub's borrowable cash.
+- **The exit route is per issuer.** Every Reality name exits through Reality's RFQ and the same payout float; xStocks names would exit through Backed's inventory. Liquidation economics, and so the hub's maximum liquidation discount (a hub-wide setting in EVK), group by issuer, not by volatility.
+- **The asset count is no reason to split.** EVK sets LTVs and caps per collateral, so one hub can tier every name. 300 and 500 collaterals in one hub were measured (B9: `setLTV` batches fit; `LTVList()` 135k / 225k gas). The limit is off-chain: `VaultLens.getVaultInfoFull` passes 50M gas near 500 collaterals.
+- **Separate band hubs would add costs without reducing risk at Reality's caps.** USDC would be spread across thin hubs, blue chips would be listed in every hub, and each hub would add config, checks, monitoring and governance. Lender risk is bounded by caps (tens of $k per name, from the RFQ limits) and `L_event`, not by the number of hubs.
 
-- long-tail-backed debt stays at or below 50% of the hub's borrow cap;
-- no correlated group exceeds 30% of the hub's long-tail exposure.
+### Costs accepted
 
-Flash loans of hub USDC: on and free at launch, so third-party liquidators need no capital where the exit is atomic. See "Flash loans and fees".
+- **One sub-account per issuer.** An EVC account has one controller, so a borrower can't borrow against two issuers' tokens in one sub-account. The same stock from two issuers (rAAPL and AAPLx) sits in two hubs. The app and SDK open one sub-account per issuer. Euler's limit of 10 collaterals per account also applies within each hub.
+- **USDC splits across hubs** once there is a second issuer. Euler Earn routes lender USDC across the issuer hubs then.
+- **Per-hub work:** each hub needs its IRM, fee receiver, P1 `setHub`, caps, governor wiring, config check and monitor coverage. The scripts take the hub list as input (see "Before the second hub").
+
+### Hub settings (per hub; values: POP-43)
+
+| Setting | Reality hub (launch) | Enforced by |
+| --- | --- | --- |
+| Max liquidation discount | Covers the weakest listed name's exit: RFQ slippage plus holding seized stock over a weekend. Placeholder up to 20% | **[Euler]** |
+| Interest fee | TBD (proposed range 15–25%) | **[Euler]**: 10–100% is always allowed |
+| Rate floor (IRM base rate) | TBD (proposed range 3–5%) | **[Euler]**: Kink IRM parameters |
+| Borrow cap and P1 hourly limit | Sized from `L_event` (R2) | **[Euler]**, **[Poppie]** P1 |
+| Flash loans | Off at launch (P1, D19 amended). In the zero-contract baseline: on and free, so third-party liquidators need no capital where the exit is atomic (see "Flash loans and fees") | P1 / **[Euler]** |
+
+Exposure rules per hub, enforced through supply caps **[Policy]**:
+
+- no correlated group (sector, or names that gap together) exceeds 30% of the hub's collateral value at cap;
+- per-stock caps, so the same stock from two issuers is capped in total across hubs.
+
+### When to split an issuer's hub
+
+Split an issuer's hub by band only when it hits a real limit, recorded in the monitor (POP-78):
+
+- the hub's debt approaches `L_event`, and a tighter hourly limit or cap headroom would block normal borrowing;
+- a correlated group stays above 30% of the hub's exposure and can't be capped down;
+- some names need a much larger liquidation discount than the rest, so one hub-wide discount overpays liquidators on the others;
+- about 400 collaterals in one hub, before the lens and listing-gas limits (B9).
+
+### Before the second hub
+
+A second hub must not be the first time the scripts see one. Planned in POP-14:
+
+- **Scripts take a hub list.** Deploy, grants, listing and config-check scripts read a hub list (issuer, hub, IRM, fee receiver, P1 settings, names), not one hard-coded `HUB`. Launch runs it with one entry. The config check asserts, for each hub: P1 is the hook with the expected ops and `setHub` is configured; the fee receiver is set; every escrow listed in it belongs to its issuer; **no escrow is collateral in more than one hub**.
+- **Two-hub fork test.** On an Arbitrum fork: one oracle, adapter, router and P1 shared by two hubs (Reality and a second issuer; xStocks wrappers, or a second Reality-style set for the test). Check:
+  - the config check passes with N = 2;
+  - each hub's P1 limit and pause are independent;
+  - a sub-account can't hold both hubs as controllers;
+  - a liquidation in one hub, and bad debt left there, don't change the other hub's share price;
+  - an Earn vault allocates to and withdraws from both hubs.
 
 ### Revenue
 
-| Fee | Prime | M1 | M2 | M3 | Enforced by |
-| --- | --- | --- | --- | --- | --- |
-| Interest fee | 10% | 15% | 20% | 25% | [Euler]: 10–100% is always allowed |
-| Rate floor (IRM base rate) | 2% | 3% | 4% | 5% | [Euler]: Kink IRM parameters |
-
+- **Interest fee and rate floor:** per hub (table above). Proposed starting values were 10–25% and 2–5% by risk; the Reality hub's values are set in POP-43.
 - **Euler's protocol share:** EVK sends up to 50% of the interest fee to Euler's protocol receiver (`ProtocolConfig`). On Arbitrum it is 0% today (read on a fork 2026-11-23), but Euler can raise it up to the 50% cap. A hub with no fee receiver sends 100% of the interest fee to Euler, so every hub must have `setFeeReceiver` set.
-- **Earn fees:** Prime Earn charges a 5% performance fee and Yield Earn 10% **[Euler]**.
-- **Prime Earn allocation:** at least 70% in the Prime hub, by policy **[Policy]**.
+- **Earn:** optional at launch, with one hub. Lenders can deposit straight into the Reality hub. One Earn vault over the Reality hub would let lenders keep a single deposit when issuer hubs are added. Whether to launch with it, and its performance fee, is a product decision (POP-43). With several hubs, Earn allocation limits per hub are set by policy **[Policy]**.
 - **Origination fee:** see "Flash loans and fees".
 
 ### Loss reserve
@@ -288,7 +328,7 @@ Caps are sized to exit depth in the weakest priced session (blue chip 20%, long 
 - **Blue chip priced only in market hours:** cap ≈ 20% × $1M = $200k of collateral; at 70% borrow LTV, about $140k of borrowing per name.
 - **Long-tail name priced overnight:** cap ≈ 10% × $10k = $1k. That is too small to be worth listing, so long-tail names should be priced only in sessions where Backed quotes larger sizes. Per-session sizing: POP-70.
 - **R1 for xStocks** with 20 blue chips at $200k: about $2.8M of borrowing if every xStocks token were unbacked at once.
-- **R2** in the zero-contract design is the sum of borrow-cap headroom across 4 hubs. Keeping each hub's headroom at, say, $250k bounds a fast attack to $1M, at the cost of a daily cap raise.
+- **R2** in the zero-contract design is the sum of borrow-cap headroom across hubs (one per issuer; one at launch). Keeping each hub's headroom at, say, $250k bounds a fast attack to $250k per issuer hub, at the cost of a daily cap raise.
 
 **Data and alerts:**
 
@@ -340,9 +380,9 @@ Legal review of this approach, and of the response to claims like the one Aave f
 | Listing gate | List a name only if a route open to third parties exists (issuer RFQ via an aggregator such as UniswapX, CoW, 0x, 1inch Fusion or Enso, or DEX depth), with observed sell fills. Reality: the RFQ must be active for the name (public limits API), and no publicly traded partnerships, which Reality never trades (rUSO, RE-19, RE-21) |
 | Supply caps | Each name's escrow cap ≤ a share of its exit depth in the **weakest session in which it is priced** (blue chip 20%, long tail 10%). For xStocks: Backed's quoted size per session. For Reality: the published per-trade RFQ limit ($96k / $48k / $24k / $12k, `script/arbitrum/reality-api-snapshot.py`) plus pool depth; per trade, not per day, so a liquidator can split a sale. Reality says the RFQ is hedge-based and absorbs repeated trades (RE-21), but the USDC comes from a payout EOA ($249k 30-day low), so a burst is bounded by that float until its refill speed is known (POP-43) |
 | Sessions | Don't price a name in a session where its exit is too thin; it goes stale instead, which also pauses liquidations |
-| LTV buffers | The gap between liquidation LTV and 100% must cover a weekend or overnight gap plus the discount (liquidation LTV: Prime 75%, bands 42–58%) |
-| Liquidation discount | Large enough to pay a third party for slippage and for holding seized stock until the next quote, including over a weekend (8% Prime, up to 20% in M3) |
-| Concentration | Per hub, long-tail debt ≤ 50% of the borrow cap and one correlated group ≤ 30% of long-tail exposure; per-issuer and per-stock caps across hubs |
+| LTV buffers | The gap between liquidation LTV and 100% must cover a weekend or overnight gap plus the discount (liquidation LTV: blue chip 75%, bands 42–58%; per name) |
+| Liquidation discount | Per hub, so per issuer (D20). Large enough to pay a third party for slippage and for holding seized stock until the next quote, including over a weekend, for the hub's weakest listed name (placeholder up to 20%) |
+| Concentration | Per hub, one correlated group ≤ 30% of the hub's collateral value at cap; per-stock caps across issuer hubs |
 | Loss reserve | Bad debt stays on the account (`CFG_DONT_SOCIALIZE_DEBT`) and the reserve Safe repays it |
 | Monitoring | Alert on positions that stay liquidatable, on exit routes disappearing, and on any bad debt (see Monitoring) |
 | Response | If liquidations lag: freeze the name's supply cap, ramp its liquidation LTV down, and pause new listings from that issuer until exit improves |
@@ -495,11 +535,11 @@ No Poppie-written contract is deployed. Euler's governance contracts are used as
 | `PoppieEulerAdapter` | Existing, audited | 1 | `admin`: `MS_OPS` |
 | USDC/USD fixed-rate oracle | Euler `FixedRateOracle` | 1 | Immutable |
 | EulerRouter | Euler | 1 | Governor: `MS_OPS` (no timelock at launch, D12) |
-| Kink IRMs | Euler IRM factory | 1 per band, plus Prime | Set by `MS_OPS` |
-| Hubs (borrow vaults) | EVK | 1 + 3 | `governorAdmin`: Euler's emergency governor (D12); roles held by `MS_OPS` |
+| Kink IRMs | Euler IRM factory | 1 per hub (1 at launch) | Set by `MS_OPS` |
+| Hubs (borrow vaults) | EVK | 1 per issuer (D20); 1 at launch: Reality | `governorAdmin`: Euler's emergency governor (D12); roles held by `MS_OPS` |
 | Escrow vaults | EVK factory, escrow config | 1 per asset | `governorAdmin`: Euler's emergency governor (D12) |
 | Fallback wrappers | Unmodified OZ `ERC4626` | Only where no issuer wrapper exists | Immutable |
-| Euler Earn vaults | Euler Earn `b2fd6e6` | 2 | Owner and curator: `MS_OPS` |
+| Euler Earn vaults | Euler Earn `b2fd6e6` | 0 or 1 at launch (product decision, POP-43); allocates across issuer hubs later | Owner and curator: `MS_OPS` |
 | Emergency governor | Euler `GovernorAccessControlEmergency` (D12) | 1, as `governorAdmin` of every vault | Roles: `MS_OPS` (or its timelock), emergency key |
 | Cap steward | Euler `CapRiskSteward` | 1 | Cap steward key, within its factor |
 | Timelocks (not at launch; hardening, D12) | OZ `TimelockController`, via Euler's factory | 0 | Proposer: `MS_OPS` |
@@ -593,7 +633,7 @@ The risk engine proposes; the cap steward key executes bounded cap raises, and `
 | Need | Mechanism | Who | Instant | Side effects |
 | --- | --- | --- | --- | --- |
 | Stop new deposits of a name | Escrow supply cap set to current supply | Emergency key or `MS_OPS` | Yes (key) | Withdrawals and liquidations unaffected (EVK verification: POP-33) |
-| Stop new borrowing against a name | Borrow LTV lowered (to 0 if needed) in each hub | Emergency key or `MS_OPS` | Yes (key) | At 0, every indebted account relying on that name freezes (no borrow, no withdraw) until it repays or adds collateral |
+| Stop new borrowing against a name | Borrow LTV lowered (to 0 if needed) in its issuer's hub | Emergency key or `MS_OPS` | Yes (key) | At 0, every indebted account relying on that name freezes (no borrow, no withdraw) until it repays or adds collateral |
 | Stop new borrowing in a hub | Hub borrow cap to current borrows; or the P1 guardian pause (D15) | Emergency key, guardian or `MS_OPS` | Yes | `AmountCap` rounding: POP-14. The guardian pause expires after at most `maxPauseDuration` unless renewed |
 | Stop pricing a name (e.g. a wrong price or wrong base decimals) | Oracle `pauseAssets` | Oracle admin or keeper (emergencies only) | Yes | Accounts holding it freeze; recovery needs `adminSetPrice` + push |
 | Fix a wrong route or base | Router `govSetConfig`, adapter `unregisterBase` | `MS_OPS` | Yes, unless timelocked | The name is unpriced, so accounts holding it freeze until it is re-routed |
@@ -709,8 +749,9 @@ There is no on-chain notice period unless D12 is timelocked, in which case each 
 | Phase | Scope | Gate to next phase |
 | --- | --- | --- |
 | 0 | P1 audit (POP-100). Keeper extended from BSC (multiplier and stock-price gates, per-issuer rules, chunking): **reference implementation** in oracleSystem `v2` (internal test tooling, KEEP-2 to KEEP-29), running against test instance C; the production keeper (owner and repo undecided): POP-77. Fork test that a third party can liquidate through Enso (liquidate, unwrap, sell, repay): POP-70. EVK harness and Arbitrum fork tests of stale-price and cap behaviour: POP-33. Earn accepting the hubs, 300+ LTV entries in one hub, and the `ProtocolConfig` values are checked (`test-peripheral/fork/EulerForkChecks.t.sol`). (A real xStocks multiplier change through the router and adapter already passes: `eval/fork/`) | All pass; P1 audit findings closed; issuer questions answered; exit route confirmed per name |
-| 1 (Reality names; count and caps TBD) | Prime hub plus 3 band hubs, P1 on each; both Earn vaults | Check script passes (P1 on every hub, stock skim block on every escrow); alerts live; Reality exit route confirmed (POP-70) |
-| 2 (→ 500 assets) | More names; more hubs per band if needed | — |
+| 1 (Reality only; count and caps TBD) | One hub, the Reality hub, with P1; Reality rTokens only; Earn optional (POP-43) | Check script passes (P1 on the hub, stock skim block on every escrow); alerts live; Reality exit route confirmed (POP-70). Before phase 2: the scripts take a hub list and the two-hub fork test passes (POP-14; see "Before the second hub") |
+| 2 (next issuer) | A second issuer (xStocks first candidate, POP-72) in its own hub, P1 on it; Earn allocating across the issuer hubs | Its own issuer gate (exit route, issuer questions), as POP-70 is for Reality |
+| 3 (→ 500 assets) | More names and issuers; split an issuer's hub by band only on a trigger (see "When to split an issuer's hub") | — |
 
 ## Decisions
 
@@ -737,6 +778,7 @@ The peripheral design overrides D5, D6, D8 and D13–D17. **D19 (amended 2026-12
 | D17 | Sanctions, account freeze | Operational decision, out of scope for now (POP-55) |
 | D18 | Risk appetite, LTVs, caps | Operational decision, on hold (POP-43) |
 | D19 | Peripheral contracts | **Amended 2026-12-10:** P1 at launch on every hub (hourly limit per hub from POP-43; fee 0 bps; flash off; debt cap off; screening on `borrow` is always on in P1's code, keep-or-change open in POP-55), gated on P1's audit (POP-100). P2 parked; the stock hook config `(address(0), OP_SKIM)` blocks skim on every escrow. P3–P5 not planned. Was (2026-12-01): none at launch, P1 afterwards. Sorted with the triage rubric in `docs/Overview.md` (POP-50, POP-33) |
+| D20 | Hub topology | **Decided 2026-12-11:** one USDC hub per issuer. Launch: one hub (Reality), Reality rTokens only. Classes and bands are per-name LTV and cap tiers inside a hub. An issuer's hub is split by band only on a recorded trigger. Was: a Prime hub plus band hubs M1–M3, with blue chips in every hub. Before a second hub: hub-list scripts and a two-hub fork test (POP-14). See "Hubs" |
 
 ## Known blockers and limitations
 

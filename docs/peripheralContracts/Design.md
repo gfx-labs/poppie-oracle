@@ -137,8 +137,8 @@ In this design, up to five Poppie peripheral contracts would be deployed (P1–P
 | `PoppieEulerAdapter` | Existing, audited | 1 | `admin`: `MS_OPS` |
 | USDC/USD fixed-rate oracle | Euler `FixedRateOracle` | 1 | Immutable |
 | EulerRouter | Euler | 1 | Governor: P5 |
-| Kink IRMs | Euler IRM factory | 1 per band, plus Prime | Set by `MS_OPS` |
-| Hubs (borrow vaults) | EVK | 1 + 3 | `governorAdmin`: Euler's emergency governor (D12). Hook: P1 |
+| Kink IRMs | Euler IRM factory | 1 per hub | Set by `MS_OPS` |
+| Hubs (borrow vaults) | EVK | 1 per issuer (D20); 1 at launch: Reality | `governorAdmin`: Euler's emergency governor (D12). Hook: P1 |
 | Escrow vaults | EVK factory, escrow config | 1 per asset | `governorAdmin`: Euler's emergency governor (D12). Hook: P2 |
 | Fallback wrappers | Unmodified OZ `ERC4626` | Only where no issuer wrapper exists | Immutable |
 | Euler Earn vaults | Euler Earn `b2fd6e6` | 2 | Owner and curator: `MS_OPS` |
@@ -443,8 +443,9 @@ In addition to the alerts in the zero-contract design (its "Oracle admin" alert 
 | Phase | Scope | Gate to next phase |
 | --- | --- | --- |
 | 0 | Keeper extended from BSC (multiplier and stock-price gates, per-issuer rules, chunking): **prototyped** on an Arbitrum fork against the real xStocks contracts (KEEP-2 to KEEP-22); remaining keeper work: POP-77. Fork test that a third party can liquidate through Enso (liquidate, unwrap, sell, repay): POP-70. EVK harness and Arbitrum fork tests of stale-price and cap behaviour: POP-33. Earn accepting the hubs, 300+ LTV entries in one hub, and the `ProtocolConfig` values are checked (`test-peripheral/fork/EulerForkChecks.t.sol`). (A real xStocks multiplier change through the router and adapter already passes: `eval/fork/`). P1–P5: **written**, with unit and invariant tests on mocks (`MockVault`, `MockEVC`) and 5 Arbitrum fork tests pinned at block 525105000 (P1 against the real Chainalysis list and a real EVC deployed on the fork, with a mock hub; P3 with the audited oracle and adapter pricing a real xStock), plus 9 interface-only Euler fork checks (`test-peripheral/fork/EulerForkChecks.t.sol`; P1 installed as the hook of a hub from the canonical factory). P1 and P2 also ran live on real EVK vaults: instance B (P1–P5, 2026-11-26, `PeripheralDemo.md`) and instance C (P1 + P2, since 2026-12-03, POP-98). The EVK harness (EVK isn't in the repo yet) and audit: POP-33 | All pass; audit findings closed; issuer questions answered; exit route confirmed per name |
-| 1 (~100 assets) | Prime hub plus 3 band hubs, P1 on each; both Earn vaults | Check script passes; alerts live |
-| 2 (→ 500 assets) | More names; more hubs per band if needed | — |
+| 1 (Reality only) | One hub (Reality), P1 on it; Earn optional | Check script passes; alerts live; hub-list scripts and two-hub fork test before phase 2 (POP-14) |
+| 2 (next issuer) | A second issuer in its own hub, P1 on it (one P1 serves every hub through `setHub`) | Its issuer gate passes |
+| 3 (→ 500 assets) | More names and issuers; split an issuer's hub by band only on a trigger (D20) | — |
 
 **Decided (D19, amended 2026-12-10, `docs/Overview.md`):** launch phase 1 as the zero-contract design plus P1 on every hub, with a plain Oracle Safe (D13), a KMS-held keeper key (D14) and `MS_OPS` governing the router directly (D12), with no timelocks. Phase 0 gates on P1's audit (POP-100). P2 is parked; P3–P5 are not planned. This table describes the peripheral design if it were adopted in full.
 

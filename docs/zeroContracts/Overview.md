@@ -6,7 +6,7 @@
 
 ## What it is
 
-USDC lending on Euler V2 (Arbitrum) against tokenized US stocks and ETFs. **Poppie writes no new contracts.** It redeploys its audited BSC price oracle unchanged and uses standard Euler and Safe contracts. Lenders deposit into two pooled vaults (Prime and Yield), which lend through four hubs: one for blue chips, and three for riskier names by risk band.
+USDC lending on Euler V2 (Arbitrum) against tokenized US stocks and ETFs. **Poppie writes no new contracts.** It redeploys its audited BSC price oracle unchanged and uses standard Euler and Safe contracts. Lenders deposit USDC into **one hub per issuer** (D20), directly or through a Euler Earn vault. **Launch is one hub, the Reality hub, with Reality rTokens only.** Inside a hub, each name gets its own LTV and cap by risk band. Each later issuer gets its own hub, so lenders in one hub bear only that issuer's failure.
 
 ## How risk is controlled
 
@@ -69,5 +69,6 @@ Open items: tracked in Linear (project Euler v2), which is the source of truth f
 | Phase | Scope | Gate |
 | --- | --- | --- |
 | 0 | Extended keeper; Euler and liquidation fork tests; P1 audit (POP-100) | Tests pass; issuer questions answered; P1 audit findings closed |
-| 1 | Reality names (count TBD, POP-70): 4 hubs with P1, 2 lender vaults | Config check passes (P1 on every hub, stock skim block on every escrow); alerts live |
-| 2 | Toward 500 names | — |
+| 1 | Reality names only (count TBD, POP-70): one hub (Reality) with P1; Earn optional | Config check passes (P1 on the hub, stock skim block on every escrow); alerts live. Before phase 2: hub-list scripts and a two-hub fork test (POP-14) |
+| 2 | Next issuer in its own hub (xStocks first candidate, POP-72) | Its issuer gate passes |
+| 3 | Toward 500 names; split an issuer's hub by band only on a trigger | — |

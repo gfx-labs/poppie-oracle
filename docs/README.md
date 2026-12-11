@@ -1,6 +1,6 @@
 # Docs
 
-Poppie v2 on Arbitrum was evaluated as two designs: **zero-contract** (no new Poppie contracts) and **peripheral-contract** (the same core plus five small Poppie contracts). **Decided (D19, amended 2026-12-10):** launch with the zero-contract baseline plus one Poppie contract, the P1 hub guard, on every hub, gated on its audit (proposed to Euler, POP-100); P2 is parked; P3–P5 are not planned. (D19 of 2026-12-01 launched with no Poppie contracts and added P1 later.) Start with `Overview.md`.
+Poppie v2 on Arbitrum was evaluated as two designs: **zero-contract** (no new Poppie contracts) and **peripheral-contract** (the same core plus five small Poppie contracts). **Decided (D19, amended 2026-12-10):** launch with the zero-contract baseline plus one Poppie contract, the P1 hub guard, on every hub, gated on its audit (proposed to Euler, POP-100); P2 is parked; P3–P5 are not planned. (D19 of 2026-12-01 launched with no Poppie contracts and added P1 later.) **Hubs (D20, 2026-12-11):** one USDC hub per issuer; launch is one hub, Reality rTokens only. Start with `Overview.md`.
 
 | File | Contents |
 | --- | --- |
@@ -18,7 +18,7 @@ Poppie v2 on Arbitrum was evaluated as two designs: **zero-contract** (no new Po
 IDs used across the docs:
 
 - **Findings:** XS, RH, RE, DN, ON in `issuerResearch/`; KEEP in `evaluation/Keeper.md` (KEEP-1 in `Contracts.md`); A, B, C, DIV, PATH, PAUSE in `evaluation/Contracts.md`.
-- **Decisions (D1–D19):** `zeroContracts/Design.md`, "Decisions"; the peripheral design overrides some in `peripheralContracts/Design.md`.
+- **Decisions (D1–D20):** `zeroContracts/Design.md`, "Decisions"; the peripheral design overrides some in `peripheralContracts/Design.md`.
 - **Gaps between the designs (G1–G12), and capability vs hardening tiers (what each peripheral contract actually adds):** `Overview.md`.
 - **Risk metrics (R1–R10):** `zeroContracts/Design.md`, "Risk metrics".
 - **Peripheral contracts (P1–P5):** `peripheralContracts/Design.md`, "Contract specifications".

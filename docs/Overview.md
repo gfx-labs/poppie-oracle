@@ -113,7 +113,8 @@ The code follows the tiers: `src/peripheral/capability/` holds P1 and P2, and `s
    - keeper: one key in Google Cloud KMS, used only by the keeper service (D14); no keeper Safe or Zodiac Roles;
    - vault governance: Euler's emergency governor with `MS_OPS` instant, an emergency key and the cap steward (D12); router governed by `MS_OPS`;
    - hubs: the P1 hub guard (D15): hourly borrow limit (per hub, POP-43), fee module at 0 bps, flash loans off, debt cap off, guardian pause; `MS_OPS` is its admin;
-   - every escrow: `skim` disabled with the stock hook config `(address(0), OP_SKIM)`; no escrow hook.
+   - every escrow: `skim` disabled with the stock hook config `(address(0), OP_SKIM)`; no escrow hook;
+   - hub topology (D20, 2026-12-11): one USDC hub per issuer; **launch is one hub, the Reality hub, with Reality rTokens only**. Bands are per-name LTV and cap tiers inside a hub. A second issuer's hub comes after the scripts take a hub list and a two-hub fork test passes (POP-14).
 2. **Launch gate: P1's audit.** It is proposed for Euler funding, in exchange for adding it to Euler's public periphery ("Euler audit proposal", POP-100). If Euler declines or the timing doesn't fit, Poppie funds the audit or launches the zero-contract baseline and adds P1 later (the 2026-12-01 plan). P1 and P2 follow Euler's conventions (roles, licence, `BaseHookTarget`).
 3. **P2 is parked:** the stock hook config replaces its skim block, and with sanctions and freezes out of scope its other features are not needed.
 4. **Hardening (P3–P5, timelocks): not planned,** after hardening the off-chain side first.

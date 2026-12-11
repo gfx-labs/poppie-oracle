@@ -4,7 +4,7 @@
 
 **Result:** no finding requires modifying `PoppieEulerOracle` or `PoppieEulerAdapter`.
 
-**IDs:** A = the v1 oracle and adapter; B = stock Euler components (B1 emergency governor roles, B2 cap steward, B3 disabling ops by hook, B4 no token recovery and `skim`, B5 supply-cap freeze, B6 what a stale price freezes, B7 router pricing path, B8 router governor power, B9 scale of one hub, B10 Arbitrum fee configuration); C = issuer mechanics (table below); "C-extra" = the OZ `ERC4626` fallback wrapper. The original questions are in `docs/legacy/Design.md` §3. Decision IDs (D1–D19) are defined in `docs/zeroContracts/Design.md` and `docs/peripheralContracts/Design.md`.
+**IDs:** A = the v1 oracle and adapter; B = stock Euler components (B1 emergency governor roles, B2 cap steward, B3 disabling ops by hook, B4 no token recovery and `skim`, B5 supply-cap freeze, B6 what a stale price freezes, B7 router pricing path, B8 router governor power, B9 scale of one hub, B10 Arbitrum fee configuration); C = issuer mechanics (table below); "C-extra" = the OZ `ERC4626` fallback wrapper. The original questions are in `docs/legacy/Design.md` §3. Decision IDs (D1–D20) are defined in `docs/zeroContracts/Design.md` and `docs/peripheralContracts/Design.md`.
 
 Build health: the default (audited) profile is unchanged. `forge build` passes (adapter 3,737 B runtime, oracle 7,385 B), `forge test` passes 121/121, and slither reports only `block.timestamp` comparisons.
 
