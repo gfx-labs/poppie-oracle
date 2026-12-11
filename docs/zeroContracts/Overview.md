@@ -56,7 +56,7 @@ Accepted at launch (hardening, handled off-chain): a stolen keeper key can wipe 
 
 ## Main risks
 
-1. **Thin exit liquidity.** Reality rTokens are the launch assets (D10). Their only markets are a few Uniswap v3 USDC pools of about $190k each, and atomic redemption works only for wallets Reality registers (RE-10, POP-70). Third parties liquidate; Poppie runs no liquidator. Each name is capped at a share of its exit depth. (xStocks, for later: Backed's inventory is the only buyer.)
+1. **Thin exit liquidity.** Reality rTokens are the launch assets (D10). Their only pools are a few Uniswap v3 USDC pools of about $190k each. Reality's RFQ is reachable without registration through UniswapX, CoW, 0x and 1inch Fusion, at $12k–$96k per trade by name; registered redemption needs KYB and is ruled out (RE-10, RE-19, POP-70). Third parties liquidate; Poppie runs no liquidator. Each name is capped at a share of its exit depth. (xStocks, for later: Backed's inventory is the only buyer.)
 2. **Issuer keys** can change multipliers instantly (and at Robinhood, burn tokens). The keeper blocks unexplained changes; per-issuer caps limit the rest.
 3. **Ops multisig** holds all structural power, with no notice period unless a timelock is added, and signs often, so fatigue is a risk.
 

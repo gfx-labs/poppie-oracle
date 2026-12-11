@@ -53,6 +53,8 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 | `script/arbitrum/sunset-ab.sh` | Recover A/B funds and sunset both instances |
 | `script/arbitrum/verify.sh` | Verify every contract from the deploy broadcasts on Arbiscan; `deploy-c.sh` runs it after a live deploy |
 | `script/arbitrum/state.sh A\|B\|C` | Read-only snapshot of an instance |
+| `script/arbitrum/reality-api-snapshot.py [--csv OUT]` | Read-only, no `MODE`. Reality's public RFQ per-trade limits and ticker status for the listed names; exits 2 if a listed name is inactive or its RFQ is off (RE-19). Snapshots in `docs/issuerResearch/data/reality/` |
+| `script/arbitrum/reality-open-actions.py [--json OUT]` | Read-only, no `MODE`. Open (never executed or cancelled) registry actions, flagged LISTED, SUPPLY, PAST, DUP; needs `ARBISCAN_API_KEY` (RE-19, POP-99) |
 
 **Hosted keeper (demo, POP-104):** Fly app `poppie-arb-keeper` (personal org), built from the local oracleSystem checkout (`deploy/arb-keeper/`). It runs the same loop as `arb-keeper-c.sh` every 30 min, keeps state on volume `keeper_data`, and serves `/status` on Fly's private network. The admin UI's Keeper page reads that status (`KEEPER_STATUS_URL`). **Running since 2026-12-04 01:01 UTC** (card added; the local loop is stopped). Never run both, since they share one key. To fall back to the local loop, stop the machine first (`fly machine stop 8530d0a4562e48 -a poppie-arb-keeper`). The original switchover was:
 1. `kill $(cat ~/.local/state/poppie-arb-c/loop.pid)`
