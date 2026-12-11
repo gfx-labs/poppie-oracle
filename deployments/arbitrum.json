@@ -228,6 +228,7 @@
         "SPYx": "0x82E79710eAdbe6E8fa9780083968a17503Ea7d97",
         "QQQx": "0x4F38bD982a0dCB9bD3F215909495B802Bbd48e0E",
         "TSLAx": "0xd90e37FE54581DD1e2D9c2F4A26ae9285A00238f",
+        "rUSO": "0x9218c8F3913d0F172b65049FB5bf715F45ffD7d3",
         "rAAPL": "0x6D6Eca68b2FaAa5E94138743fA6A64C8BAF38744",
         "rABBV": "0x081bbb3F8AA02016b10B172eF79FB9950bc74276",
         "rADBE": "0x1Ee5C6862B5DD33d274704D368dc9CA649429093",
@@ -306,7 +307,6 @@
         "rUNH": "0x2a3321Ad7485BeC6EfEfFE02cCFDD23C4781BB40",
         "rUSAR": "0x133d8cCd10Cb7bad58F60588c0dED14031B19839",
         "rUSFR": "0xDf622623D0Eb95ABaEA3ee4f98079F8d19a6180B",
-        "rUSO": "0x9218c8F3913d0F172b65049FB5bf715F45ffD7d3",
         "rV": "0x3799d9BB3AFDDcEAA76A17FBbfAD0d91B539A0Db",
         "rVTI": "0x17786c6cFCe7913802eE7B1124331c4eb5E555ef",
         "rWEN": "0xb5bD37Ca07995bdbBF0196486cF012A70E7734AB",
@@ -363,6 +363,23 @@
           "feedV8": "0x00084edc844a6f88449c59c8cfcdb2225799a2330503472cb0bc4f9369a717fa",
           "escrow": "0xd90e37FE54581DD1e2D9c2F4A26ae9285A00238f",
           "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused"
+        },
+        {
+          "symbol": "rUSO",
+          "ticker": "USO",
+          "issuer": "reality",
+          "asset": "0x15ccb4ac43863b159297c2520afb49b1c83b6226",
+          "token": "0x15ccb4ac43863b159297c2520afb49b1c83b6226",
+          "feeds": {
+            "reg": "0x000b9230d25912674be3bac3913a6d48b5933048b89cf5070acdea68dfb96534",
+            "ext": "0x000b41282f5ed8676c5d670a9b4cd258bc7a3018fc70b7043854af592e3ea9aa",
+            "on": "0x000be95389790f65bcb20abda478ee3a24e14230f26ac983b6f6f2c39b7b1f24",
+            "single": ""
+          },
+          "feedV8": "",
+          "escrow": "0x9218c8F3913d0F172b65049FB5bf715F45ffD7d3",
+          "seeded": true,
+          "retired": "2026-12-11: dropped from the asset list (publicly traded partnership: Reality offers no trading in PTPs (Alpaca), RFQ inactive (RE-21)); caps 0, oracle asset paused"
         },
         {
           "symbol": "rAAPL",
@@ -1610,22 +1627,6 @@
           },
           "feedV8": "",
           "escrow": "0xDf622623D0Eb95ABaEA3ee4f98079F8d19a6180B",
-          "seeded": true
-        },
-        {
-          "symbol": "rUSO",
-          "ticker": "USO",
-          "issuer": "reality",
-          "asset": "0x15ccb4ac43863b159297c2520afb49b1c83b6226",
-          "token": "0x15ccb4ac43863b159297c2520afb49b1c83b6226",
-          "feeds": {
-            "reg": "0x000b9230d25912674be3bac3913a6d48b5933048b89cf5070acdea68dfb96534",
-            "ext": "0x000b41282f5ed8676c5d670a9b4cd258bc7a3018fc70b7043854af592e3ea9aa",
-            "on": "0x000be95389790f65bcb20abda478ee3a24e14230f26ac983b6f6f2c39b7b1f24",
-            "single": ""
-          },
-          "feedV8": "",
-          "escrow": "0x9218c8F3913d0F172b65049FB5bf715F45ffD7d3",
           "seeded": true
         },
         {
