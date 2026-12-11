@@ -2,7 +2,7 @@
 
 *Nov 16, 2026. Comparison with the alternative: `docs/Overview.md`. Full detail: `docs/peripheralContracts/Design.md`.*
 
-*Status, Nov 17, 2026: P1–P5 are implemented, with unit, invariant and fork tests (mock EVK; 5 fork tests at pinned Arbitrum block 525105000). The contracts are not audited, and there is no EVK harness yet (POP-33). Nov 30: code split into `capability/` and `hardening/`, with P1 and P2 composed of feature modules; no behaviour change except P2's new per-escrow `skim` block. Dec 7: P1 and P2 run live on real EVK vaults on test instance C (POP-98); under D19 none ships at launch, P1 comes next, P2 is parked, P3–P5 are not planned.*
+*Status, Nov 17, 2026: P1–P5 are implemented, with unit, invariant and fork tests (mock EVK; 5 fork tests at pinned Arbitrum block 525105000). The contracts are not audited, and there is no EVK harness yet (POP-33). Nov 30: code split into `capability/` and `hardening/`, with P1 and P2 composed of feature modules; no behaviour change except P2's new per-escrow `skim` block. Dec 7: P1 and P2 run live on real EVK vaults on test instance C (POP-98); under D19 none ships at launch, P1 comes next, P2 is parked, P3–P5 are not planned. **Dec 10: D19 amended: P1 ships at launch on every hub, gated on its audit (POP-100).***
 
 ## What it is
 
@@ -21,7 +21,7 @@ The contracts come in two tiers (definitions in `docs/Overview.md`, "What periph
 | P4 keeper forwarder | Hardening | Bounds a stolen keeper key: several keeper keys; a cap, per configurable window, on how many prices the keepers can pause |
 | P5 router governor | Hardening | Bounds a compromised ops Safe on routes: new listings instant, changes to existing routes delayed |
 
-**Plan (D19, decided 2026-12-01):** zero contracts at launch; then P1 (capability); the hardening tier maybe, eventually. P2 is parked: its `skim` block is replicated by stock hook config, windows aren't needed, and freeze and screening are out of scope. Every item is sorted with the triage rubric in `docs/Overview.md`. P1's audit is proposed for Euler funding (`EulerAuditProposal.md`, POP-100).
+**Plan (D19, amended 2026-12-10):** P1 at launch on every hub (hourly borrow limit; fee module at 0 bps; guardian pause; flash off), gated on its audit; the hardening tier is not planned. (Was, 2026-12-01: zero contracts at launch, then P1.) P2 is parked: its `skim` block is replicated by stock hook config, windows aren't needed, and freeze and screening are out of scope. Every item is sorted with the triage rubric in `docs/Overview.md`. P1's audit is proposed for Euler funding (`EulerAuditProposal.md`, POP-100).
 
 ## How risk is controlled
 
@@ -65,7 +65,7 @@ Hardening tier (P3, P4, P5), each with a stock alternative:
 | --- | --- |
 | New contract audit | About 5 contracts of roughly 100–300 lines, plus their Euler integration; cost not yet estimated (POP-50) |
 | Engineering | Zero-contract work plus the 5 contracts; estimate: POP-50 |
-| Launch delay | Estimate: POP-50; none if the contracts are added after a zero-contract launch |
+| Launch delay | Estimate: POP-50. At launch only P1, whose audit (POP-100) is the gate |
 | Running cost | Slightly more gas per borrow, deposit and price push |
 
 ## Still not possible

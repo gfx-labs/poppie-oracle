@@ -198,7 +198,7 @@ Listing: AAPLx wrapper, 20% circuit breaker, 30% cumulative cap. Seeded at AAPL 
 - **Run time:** each keeper run spends about 35–55 s walking Backed's whole asset catalogue (`xstocks.API.Statuses`, about 15 pages of about 1–3 s each), out of a 110 s run timeout. It also fetches Data Streams for all 71 names, not just the configured ones. Tracked in POP-77.
 - **First keeper run:** it logs `multiplier_bootstrapped` (ERROR) because there is no keeper state yet. This is expected.
 - **Empty wrappers:** the AAPLx and SPYx V2 wrappers have zero supply on Arbitrum, so our deposit would be the first.
-- **Not production:** EOA admins, no timelocks, no Earn or emergency governor, and a placeholder IRM. Instance A had no hooks; instance C runs P1 and P2 hooks, which is not the D19 launch configuration (POP-98 stages it). All of this is test-only (POP-50, POP-14, POP-43).
+- **Not production:** EOA admins, no timelocks, no Earn or emergency governor, and a placeholder IRM. Instance A had no hooks; instance C runs P1 on the hub, which is the launch configuration (D19, amended 2026-12-10); its escrows move from P2 (S0) to the stock skim block (S1) with `c-stage.sh` (POP-98). All of this is test-only (POP-50, POP-14, POP-43).
 
 ## External asks
 

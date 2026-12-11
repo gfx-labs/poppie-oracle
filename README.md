@@ -3,9 +3,9 @@
 Custom oracle contracts for the Poppie x Euler V2 lending market (tokenized
 US equities as collateral, USDT borrowable).
 
-Planning for Poppie v2 on Arbitrum (the design, decided as D19: zero contracts
-at launch, then P1; issuer research; evaluation evidence; Arbitrum test
-instances) is in [`docs/`](docs/README.md); start with `docs/Overview.md`.
+Planning for Poppie v2 on Arbitrum (the design, decided as D19, amended
+2026-12-10: launch with the P1 hub guard only, once audited; P2 parked; P3–P5
+not planned; issuer research; evaluation evidence; Arbitrum test instances) is in [`docs/`](docs/README.md); start with `docs/Overview.md`.
 
 ## Deployments
 

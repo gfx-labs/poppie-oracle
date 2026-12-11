@@ -1,6 +1,8 @@
 # Proposal: Euler funds the audit of the hub guard (P1) and adopts it into its periphery
 
-*2026-12-01. Linear: POP-100. Assessment only; nothing has been sent to Euler.*
+*2026-12-01; updated 2026-12-10. Linear: POP-100. Discussions with Euler are under way.*
+
+> **Now on the launch critical path (D19, amended 2026-12-10).** Poppie launches with P1 on every hub, so P1's audit is a launch gate, not a nice-to-have. Euler funding and adopting it is the preferred route. **Fallback if Euler declines or its timing doesn't fit:** Poppie funds the audit of the same scope, or launches the zero-contract baseline (Euler's `HookTargetGuardian` in the hub slot) and installs P1 once audited.
 
 ## The idea
 
@@ -22,10 +24,10 @@ Poppie asks Euler to fund the audit of P1 `HubGuard`, the only Poppie contract i
 **Against, or to resolve first:**
 
 - **One hook target per vault.** P1 takes the slot that `HookTargetGuardian` (D15) or `HookTargetMarketStatus` would use. P1 already includes a guardian pause for that reason. Euler may prefer either separate single-purpose targets plus a generic hook multiplexer, or P1 as a "composite" target. Ask which.
-- **Testing.** P1 and P2 now follow Euler's conventions (below), but most tests still use mock vaults. Live evidence on real EVK vaults: P1 on test instance C's hub since 2026-12-03, and the staged P1-only / zero-contract / P1 runs (POP-98). Testing on EVK's `EVaultTestBase` is POP-33 work that should happen before the audit either way.
+- **Testing.** P1 and P2 now follow Euler's conventions (below), but most tests still use mock vaults. Live evidence on real EVK vaults: P1 on test instance C's hub since 2026-12-03, and stage S1, the launch configuration (P1 on the hub, stock skim block on every escrow, no P2), with its checklist including a liquidation (POP-98). Testing on EVK's `EVaultTestBase` is POP-33 work that should happen before the audit either way.
 - **It sits in the borrow path.** A bug can block borrowing on every vault that uses it. Repay and liquidation are never hooked by design: `checkVaultStatus` returns first thing when the batch did not borrow, and unknown selectors hit an empty fallback. Those invariants are exactly what an audit must confirm.
 - **The fee needs the borrower to batch a fee borrow.** That shapes integrator UX, and Euler may not want it in a generic stack. It's a separate module and can be left out of the proposal.
-- **Timing and control.** If Euler owns the code, release timing follows Euler's process. Poppie doesn't need P1 at launch (D19), so this costs little.
+- **Timing and control.** If Euler owns the code, release timing follows Euler's process. P1 is now at launch (D19, amended), so Euler's timing gates Poppie's launch: agree a date, or use the fallback above.
 
 ## Audit scope and size
 
@@ -43,7 +45,7 @@ nLOC = non-blank, non-comment lines, counted 2026-12-02 after the port to Euler'
 | `GuardAccessControl` (roles, EVC-aware callers; shared with P2) | 1 | 27 | Yes |
 | Interfaces (`IEVaultHook`, `ISanctionsList`) | 2 | 27 | Yes |
 | **P1 total, new code** | **10** | **~297** | |
-| P2 `EscrowGuard` and its modules (windows, deposit pause, screening, freeze, skim block) | 7 | 220 | Offered, not needed by Poppie at launch |
+| P2 `EscrowGuard` and its modules (windows, deposit pause, screening, freeze, skim block) | 7 | 220 | Offered, not needed by Poppie at launch (parked) |
 | Local copies of Euler code (`BaseHookTarget`, trimmed `EVCUtil`) | 2 | 76 | No: replaced by upstream imports on adoption |
 
 Not proposed: P3–P5 (~395 nLOC, hardening, specific to the Poppie oracle).
@@ -67,3 +69,5 @@ P1 and P2 now follow `evk-periphery`'s hook targets:
 2. ~~Port to Euler conventions~~ done (above). Still to agree with Euler: one composite target, or separate targets plus a multiplexer.
 3. Write a one-page spec: the threat it bounds, the parameters, and a worked example of the per-window limit.
 4. Pitch to Euler with this document and the spec (owner: human, POP-100).
+5. Agree the audit timing against Poppie's launch date, since P1 now gates launch.
+6. Decide screening before the scope is frozen: `borrow` always screens the borrower and receiver, with no off switch. Either keep it (documented), or add a flag before the audit (POP-55).

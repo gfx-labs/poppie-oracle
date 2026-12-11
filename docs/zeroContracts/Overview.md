@@ -2,6 +2,8 @@
 
 *Nov 16, 2026. Comparison with the alternative: `docs/Overview.md`. Full detail: `docs/zeroContracts/Design.md`.*
 
+> **Baseline design, not the launch configuration.** Since 2026-12-10 (D19, amended) Poppie launches with this design **plus one Poppie contract, the P1 hub guard, on every hub** (hourly borrow limit, fee module at 0 bps, guardian pause), gated on P1's audit (POP-100). Everything else here applies to the launch. Where this page says "no Poppie contracts", read "no Poppie contracts except P1". If P1's audit doesn't land in time, this page is the fallback launch.
+
 ## What it is
 
 USDC lending on Euler V2 (Arbitrum) against tokenized US stocks and ETFs. **Poppie writes no new contracts.** It redeploys its audited BSC price oracle unchanged and uses standard Euler and Safe contracts. Lenders deposit into two pooled vaults (Prime and Yield), which lend through four hubs: one for blue chips, and three for riskier names by risk band.
@@ -30,7 +32,7 @@ USDC lending on Euler V2 (Arbitrum) against tokenized US stocks and ETFs. **Popp
 
 Cons with no zero-contract answer (a peripheral contract solves them):
 
-- **Borrowing bursts are limited only by keeping caps tight**, which means daily cap raises and "cap reached" errors on busy days (P1 solves this).
+- **Borrowing bursts are limited only by keeping caps tight**, which means daily cap raises and "cap reached" errors on busy days (P1 solves this, and is at launch under the amended D19).
 - **The oracle multisig is fast and unbounded.** As a plain Safe (D13, as on BSC) it can set any price instantly. A timelock or P3 would bound it, but both are hardening and not planned at launch.
 
 Cons that are off-chain only for callers who skip Poppie's app and SDK:
@@ -66,6 +68,6 @@ Open items: tracked in Linear (project Euler v2), which is the source of truth f
 
 | Phase | Scope | Gate |
 | --- | --- | --- |
-| 0 | Extended keeper; Euler and liquidation fork tests | Tests pass; issuer questions answered |
-| 1 | Reality names (count TBD, POP-70): 4 hubs, 2 lender vaults | Config check passes; alerts live |
+| 0 | Extended keeper; Euler and liquidation fork tests; P1 audit (POP-100) | Tests pass; issuer questions answered; P1 audit findings closed |
+| 1 | Reality names (count TBD, POP-70): 4 hubs with P1, 2 lender vaults | Config check passes (P1 on every hub, stock skim block on every escrow); alerts live |
 | 2 | Toward 500 names | — |

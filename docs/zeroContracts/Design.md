@@ -1,4 +1,6 @@
-# Poppie v2 on Arbitrum: Design (zero-contract)
+# Poppie v2 on Arbitrum: Design (zero-contract baseline)
+
+> **Launch configuration (D19, amended 2026-12-10): this design plus one Poppie contract, the P1 hub guard, on every hub** (`docs/peripheralContracts/Design.md`, P1). P1 carries the hourly borrow limit, the fee module at 0 bps and the guardian pause, and takes the hub hook slot instead of Euler's `HookTargetGuardian` (D15). Launch is gated on P1's audit (POP-100). Everything else in this document applies to the launch. Sections that describe the zero-contract baseline as such ("What this design cannot do", "What not writing contracts saves", the zero-contract enforcement column) remain as the fallback if P1 is not ready.
 
 *Nov 16, 2026. This is the baseline design. Poppie deploys no new contracts: the audited v1 `PoppieEulerOracle` and `PoppieEulerAdapter` (tag `v1-bsc`) are redeployed unchanged, and everything else is stock Euler and Safe. The peripheral-contract design (`docs/peripheralContracts/Design.md`) is this design plus five small Poppie contracts, and documents only what differs. Executive comparison: `docs/Overview.md`.*
 
@@ -7,7 +9,7 @@
 ## Summary
 
 - **What:** USDC lending on Euler V2 (Arbitrum) against tokenized equities, starting with Reality rTokens at launch (count and caps TBD, POP-70) toward 500.
-- **Contracts:** the v1 oracle and adapter, plus stock Euler (EVK, EulerRouter, Earn, `GovernorAccessControlEmergency`, `CapRiskSteward`, `HookTargetGuardian`) and Safes. Timelocks are hardening and are not used at launch (D12, D13; same as BSC, whose oracle admin is a 2-of-3 Safe with no timelock). **No new Poppie contracts.**
+- **Contracts:** the v1 oracle and adapter, plus stock Euler (EVK, EulerRouter, Earn, `GovernorAccessControlEmergency`, `CapRiskSteward`) and Safes. Timelocks are hardening and are not used at launch (D12, D13; same as BSC, whose oracle admin is a 2-of-3 Safe with no timelock). **At launch, one Poppie contract: the P1 hub guard on every hub (D19, amended 2026-12-10).**
 - **Prices:** a keeper extended from the BSC keeper pushes one USD price per asset, used for both borrowing and liquidation, after blocking checks on the stock price and the issuer multiplier (D11).
 - **Risk:** losses are bounded by limits set in advance (supply caps, borrow-cap headroom, LTV buffers, the loss reserve). Tightening is instant through a hot key; loosening needs `MS_OPS`, apart from bounded cap raises by the cap steward.
 - **Primary launch issuer: Reality rTokens (D10, decided 2026-12-01).** The main open risk is Reality's exit liquidity: four Uniswap pools of about $190k each, plus Reality's RFQ through UniswapX, CoW, 0x and 1inch Fusion at $12k–$96k per trade (no registration; no fill seen yet). Registered redemption needs KYB and is ruled out (RE-10, RE-19, POP-70). Launch caps are not set yet (POP-43).
@@ -213,7 +215,8 @@ Set by Poppie: the largest loss from one issuer's collateral turning out unbacke
 | Hub borrow cap down to current borrows | Emergency key, or `MS_OPS` | Same | All new borrowing in one hub | Repay, liquidation | **[Euler]** |
 | Borrow LTV lowered for a name | Emergency key, or `MS_OPS` | Same | Borrowing power against that name; at 0, every indebted account using it freezes | Repay, liquidation | **[Euler]** |
 | Borrow-cap headroom (cap = borrows + headroom, raised daily) | Cap steward key, within a bounded factor | Daily | Bursts larger than the headroom | Everything | **[Euler]** `CapRiskSteward` |
-| Pause borrows and flash loans on a hub, for a fixed time | Guardian on Euler's `HookTargetGuardian` (D15) | Seconds | Borrowing and flash loans | Repay, liquidation, deposits | **[Euler]** |
+| Pause borrows and flash loans on a hub, renewable up to `maxPauseDuration` | Guardian on the P1 hub guard (D15; only the admin unpauses) | Seconds | Borrowing and flash loans | Repay, liquidation, deposits | **[P1]** (baseline without P1: Euler's `HookTargetGuardian`, fixed time with a cooldown) |
+| Hourly borrow limit per hub | `MS_OPS`, via P1 `setHub` | Always on | Borrow bursts above the limit within a window | Everything else | **[P1]** |
 | Disable all operations on a vault | Emergency key (hook role), or `MS_OPS` | Seconds (key) | Everything, including repay and liquidation | Nothing | **[Euler]**; catastrophe only |
 | `pauseAssets` | Oracle admin (plain Safe, D13) or the keeper key (KMS, D14) | Seconds (keeper key) or as fast as the Oracle Safe signs | Pricing of a name; wipes its price | — | **[v1]** |
 | Liquidation-LTV cut with a ramp | `MS_OPS` | Hours | Winds a name down | — | **[Euler]** |
@@ -223,6 +226,8 @@ Set by Poppie: the largest loss from one issuer's collateral turning out unbacke
 The emergency key holds Euler's emergency roles on `GovernorAccessControlEmergency`: it can only lower caps, lower borrow LTVs (liquidation LTV untouched), or disable a vault. It cannot raise anything (D12).
 
 ### What this design cannot do
+
+*Baseline without P1. At launch P1 closes "Limit borrowing per hour" below and enforces screening on `borrow` (D19, amended).*
 
 Poppie writes no contracts. That leaves three kinds of gap. `docs/Overview.md`, "What peripheral contracts actually add", maps each to a contract.
 
@@ -247,6 +252,8 @@ Poppie writes no contracts. That leaves three kinds of gap. `docs/Overview.md`, 
 No design can **seize or return** funds.
 
 ### What not writing contracts saves
+
+*Baseline only. At launch P1 adds audit scope (~297 nLOC, POP-100), sits in the borrow path, and adds a guardian key.*
 
 - **No new audit scope.** The only Poppie code on-chain is the audited oracle and adapter. Euler's governor, steward and guardian are Euler-written (audit coverage at our pin: POP-50).
 - **No new liveness risk.** No Poppie hook sits in the borrow or deposit path, so a Poppie bug can't block borrowing, deposits or withdrawals.
@@ -464,9 +471,9 @@ Size LTV buffers for weekend gaps, and size caps so third-party liquidators can 
 
 ## Flash loans and fees
 
-Flash loans of hub USDC are left at the EVK default (on, free), so third-party liquidators need no capital where the exit is atomic (a DEX pool, or a sale through Enso to Backed). `MS_OPS` can disable them later with a hook-config change.
+Flash loans of hub USDC are off at launch: P1 holds the hub's flash-loan hook and starts with `flashMode` off (D19, amended). `MS_OPS` can turn them on with `setHub` so third-party liquidators need no capital where the exit is atomic (a DEX pool, or an RFQ fill in the transaction).
 
-- **Origination fee (SDK only, D16):** Poppie's app and SDK add a second borrow in the same EVC batch, `hub.borrow(fee, feeReceiver)`, next to the user's `hub.borrow(amount, receiver)`. The fee becomes part of the user's debt, so a first-time borrower needs no USDC up front, and no Poppie contract holds funds. Nothing enforces it: direct callers, other front ends and aggregators pay no fee. Plan revenue on the interest fee and rate floor; treat the origination fee as extra.
+- **Origination fee (SDK only at launch, D16):** P1's fee module is deployed at 0 bps, so at launch the fee is charged only as below; `MS_OPS` can enforce it on every borrow later with `setHub`. Poppie's app and SDK add a second borrow in the same EVC batch, `hub.borrow(fee, feeReceiver)`, next to the user's `hub.borrow(amount, receiver)`. The fee becomes part of the user's debt, so a first-time borrower needs no USDC up front, and no Poppie contract holds funds. Nothing enforces it: direct callers, other front ends and aggregators pay no fee. Plan revenue on the interest fee and rate floor; treat the origination fee as extra.
 
 ## Issuer pause windows
 
@@ -497,7 +504,7 @@ No Poppie-written contract is deployed. Euler's governance contracts are used as
 | Cap steward | Euler `CapRiskSteward` | 1 | Cap steward key, within its factor |
 | Timelocks (not at launch; hardening, D12) | OZ `TimelockController`, via Euler's factory | 0 | Proposer: `MS_OPS` |
 | Oracle timelock (not at launch; hardening, D13) | OZ `TimelockController` | 0 | — |
-| Hub guardian (D15, kept: speed) | Euler `HookTargetGuardian` | 1 | Guardian key |
+| Hub guard (D15, D19 amended) | Poppie P1 `HubGuard` (audit: POP-100) | 1, hook target of every hub | Admin: `MS_OPS`; guardian key; denylister |
 | Keeper key (D14) | Google Cloud KMS key | 1 | Used only by the keeper service; IAM limited to it. No keeper Safe or Zodiac Roles |
 | Oracle Safe, `MS_OPS`, reserve Safe | Safe | 3 | Their signers |
 
@@ -576,7 +583,7 @@ A deployment script makes every assignment, and a check script reads them all ba
 | Keeper key(s) | Oracle `keeper` slot: push prices; pause assets only with a bare key | Breaker, cumulative cap and staleness **[v1]**; with D14 (preferred), the Roles module allows only pushes |
 | Emergency key | Lower caps, lower borrow LTVs, disable a vault | Euler's emergency roles: tighten only **[Euler]** |
 | Cap steward key | Raise or lower caps within the steward's factor; set factory IRMs | `CapRiskSteward` **[Euler]** |
-| Guardian key (if D15) | Pause hooked hub operations (borrow, flash loan) for a fixed time | `HookTargetGuardian`'s duration and cooldown **[Euler]** |
+| Guardian key (D15) | Pause borrow and flash loans on a hub; extend a pause | P1: each pause at most `maxPauseDuration`, renewable, no cooldown; only the admin (`MS_OPS`) unpauses **[P1]** |
 | Deployer key | None after deployment: creates escrows and makes seed deposits, then renounces everything | — |
 
 The risk engine proposes; the cap steward key executes bounded cap raises, and `MS_OPS` signs everything else after decoded, simulated review **[Policy]**. The emergency and guardian keys are held by on-call staff and by the monitoring system, which can freeze automatically on a page-level alert.
@@ -587,7 +594,7 @@ The risk engine proposes; the cap steward key executes bounded cap raises, and `
 | --- | --- | --- | --- | --- |
 | Stop new deposits of a name | Escrow supply cap set to current supply | Emergency key or `MS_OPS` | Yes (key) | Withdrawals and liquidations unaffected (EVK verification: POP-33) |
 | Stop new borrowing against a name | Borrow LTV lowered (to 0 if needed) in each hub | Emergency key or `MS_OPS` | Yes (key) | At 0, every indebted account relying on that name freezes (no borrow, no withdraw) until it repays or adds collateral |
-| Stop new borrowing in a hub | Hub borrow cap to current borrows; or the guardian pause (D15) | Emergency key, guardian or `MS_OPS` | Yes | `AmountCap` rounding: POP-33. The guardian pause expires and has a cooldown |
+| Stop new borrowing in a hub | Hub borrow cap to current borrows; or the P1 guardian pause (D15) | Emergency key, guardian or `MS_OPS` | Yes | `AmountCap` rounding: POP-14. The guardian pause expires after at most `maxPauseDuration` unless renewed |
 | Stop pricing a name (e.g. a wrong price or wrong base decimals) | Oracle `pauseAssets` | Oracle admin or keeper (emergencies only) | Yes | Accounts holding it freeze; recovery needs `adminSetPrice` + push |
 | Fix a wrong route or base | Router `govSetConfig`, adapter `unregisterBase` | `MS_OPS` | Yes, unless timelocked | The name is unpriced, so accounts holding it freeze until it is re-routed |
 | Block a name during issuer pause windows | App and SDK block deposit and withdraw | Back end | Scheduled | Direct contract calls are not blocked; the issuer's own pause enforces on-chain |
@@ -606,7 +613,7 @@ Pauses other than the guardian's have no on-chain time limit; they last until re
 - **`MS_OPS` signers:** can do anything to the hubs, escrows, router, adapter and Earn: change any LTV or cap, liquidate accounts by cutting liquidation LTVs, repoint any price route, install a hook that blocks withdrawals, or change rates and fees. Instantly, or after the timelock delay if D12 is timelocked.
 - **Emergency key:** can freeze caps, lower borrow LTVs or disable vaults. That is a denial of service, not a theft; `MS_OPS` revokes the role and restores settings.
 - **Cap steward key:** can raise caps by the steward's factor per charge interval. Bounded; `MS_OPS` revokes it.
-- **Guardian key:** can keep borrowing paused, one fixed period per cooldown.
+- **Guardian key:** can keep borrowing and flash loans paused indefinitely by renewing (P1 has no cooldown); a denial of service, not a theft. `MS_OPS` unpauses and revokes the role.
 
 ### Risk limits and what enforces them
 
@@ -692,7 +699,8 @@ There is no on-chain notice period unless D12 is timelocked, in which case each 
 
 | Track | Scope |
 | --- | --- |
-| Deployment and configuration | The grant scripts and check script; Safe thresholds; roles on Euler's emergency governor and cap steward; byte-for-byte verification of the oracle and adapter. No new Poppie contract code |
+| Deployment and configuration | The grant scripts and check script; Safe thresholds; roles on Euler's emergency governor and cap steward; byte-for-byte verification of the oracle and adapter |
+| P1 hub guard | ~297 nLOC plus its EVK hook integration; proposed for Euler funding (POP-100). Launch gate: findings closed |
 | Off-chain systems | Keeper, corporate-action engine, alerting, pause-window sync to app and SDK |
 | Economic | Class and band thresholds; breaker and cap sizing against real weekend, earnings and split gaps |
 
@@ -700,13 +708,13 @@ There is no on-chain notice period unless D12 is timelocked, in which case each 
 
 | Phase | Scope | Gate to next phase |
 | --- | --- | --- |
-| 0 | Keeper extended from BSC (multiplier and stock-price gates, per-issuer rules, chunking): **reference implementation** in oracleSystem `v2` (internal test tooling, KEEP-2 to KEEP-29), running against test instance C; the production keeper (owner and repo undecided): POP-77. Fork test that a third party can liquidate through Enso (liquidate, unwrap, sell, repay): POP-70. EVK harness and Arbitrum fork tests of stale-price and cap behaviour: POP-33. Earn accepting the hubs, 300+ LTV entries in one hub, and the `ProtocolConfig` values are checked (`test-peripheral/fork/EulerForkChecks.t.sol`). (A real xStocks multiplier change through the router and adapter already passes: `eval/fork/`) | All pass; issuer questions answered; exit route confirmed per name |
-| 1 (Reality names; count and caps TBD) | Prime hub plus 3 band hubs; both Earn vaults | Check script passes; alerts live; Reality exit route confirmed (POP-70) |
+| 0 | P1 audit (POP-100). Keeper extended from BSC (multiplier and stock-price gates, per-issuer rules, chunking): **reference implementation** in oracleSystem `v2` (internal test tooling, KEEP-2 to KEEP-29), running against test instance C; the production keeper (owner and repo undecided): POP-77. Fork test that a third party can liquidate through Enso (liquidate, unwrap, sell, repay): POP-70. EVK harness and Arbitrum fork tests of stale-price and cap behaviour: POP-33. Earn accepting the hubs, 300+ LTV entries in one hub, and the `ProtocolConfig` values are checked (`test-peripheral/fork/EulerForkChecks.t.sol`). (A real xStocks multiplier change through the router and adapter already passes: `eval/fork/`) | All pass; P1 audit findings closed; issuer questions answered; exit route confirmed per name |
+| 1 (Reality names; count and caps TBD) | Prime hub plus 3 band hubs, P1 on each; both Earn vaults | Check script passes (P1 on every hub, stock skim block on every escrow); alerts live; Reality exit route confirmed (POP-70) |
 | 2 (→ 500 assets) | More names; more hubs per band if needed | — |
 
 ## Decisions
 
-The peripheral design overrides D5, D6, D8 and D13–D17. **D19 (decided 2026-12-01): zero Poppie contracts at launch; then the capability contracts; the hardening contracts maybe, eventually** (`docs/Overview.md`, POP-50). D16–D18 and the data vendors are operational decisions, on hold (POP-43, POP-55, POP-84).
+The peripheral design overrides D5, D6, D8 and D13–D17. **D19 (amended 2026-12-10): launch with the P1 hub guard on every hub, gated on its audit; P2 parked; hardening not planned** (`docs/Overview.md`, POP-50, POP-100). D16–D18 and the data vendors are operational decisions, on hold (POP-43, POP-55, POP-84).
 
 | ID | Decision | Status |
 | --- | --- | --- |
@@ -724,11 +732,11 @@ The peripheral design overrides D5, D6, D8 and D13–D17. **D19 (decided 2026-12
 | D12 | Vault governance | Decided for launch: `GovernorAccessControlEmergency` with `MS_OPS` instant (no timelock; hardening, High), plus the emergency key and the cap steward (speed). Key holders and steward bounds: POP-50 |
 | D13 | Oracle admin | Decided for launch: option A, a plain Oracle Safe as on BSC (no timelock; hardening, High). Revisit only if a timelock is argued to give a capability, such as a notice period a partner requires (POP-50) |
 | D14 | Keeper slot | Decided: one keeper key in Google Cloud KMS, used only by the keeper service. No keeper Safe or Zodiac Roles. A stolen key can pause every price (hardening, Medium), handled off-chain: KMS IAM, alerts, `setKeeper` runbook (POP-77) |
-| D15 | Hub hook slot | Decided: Euler's `HookTargetGuardian` on every hub (speed: a one-key, time-limited borrow and flash-loan pause). P1, if added later, takes over the slot and must keep a guardian pause (POP-50) |
-| D16 | Origination fee | Operational decision, on hold (POP-43) |
+| D15 | Hub hook slot | Decided (amended 2026-12-10): the P1 hub guard on every hub; it carries the guardian pause (borrow and flash loans). Was: Euler's `HookTargetGuardian`, still the fallback if P1 isn't ready (POP-50) |
+| D16 | Origination fee | Operational decision, on hold (POP-43). P1's fee module is deployed at 0 bps; the SDK fee leg is the only fee until then |
 | D17 | Sanctions, account freeze | Operational decision, out of scope for now (POP-55) |
 | D18 | Risk appetite, LTVs, caps | Operational decision, on hold (POP-43) |
-| D19 | Peripheral contracts | Decided 2026-12-01: none at launch; then the capability contracts (P1); the hardening contracts (P3–P5) maybe, eventually. Each item is sorted with the triage rubric in `docs/Overview.md` (POP-50, POP-33) |
+| D19 | Peripheral contracts | **Amended 2026-12-10:** P1 at launch on every hub (hourly limit per hub from POP-43; fee 0 bps; flash off; debt cap off; screening on `borrow` is always on in P1's code, keep-or-change open in POP-55), gated on P1's audit (POP-100). P2 parked; the stock hook config `(address(0), OP_SKIM)` blocks skim on every escrow. P3–P5 not planned. Was (2026-12-01): none at launch, P1 afterwards. Sorted with the triage rubric in `docs/Overview.md` (POP-50, POP-33) |
 
 ## Known blockers and limitations
 
@@ -745,7 +753,7 @@ Ranked by likely impact. The peripheral design keeps items 1–6, changes 7–9 
 9. **Single admin and keeper for all names.** One incident affects every asset. Accepted for simplicity (D7).
 10. **`MS_OPS` holds all structural power.** It can repoint routes, install hooks and change rates, instantly unless D12 is timelocked. Users must trust its signers.
 11. **Single keeper address.** Several processes share one key, which needs careful nonce coordination, and a stolen key can pause every asset. Accepted (D14): one KMS-held key with IAM limited to the keeper, KMS audit-log alerts and a rehearsed `setKeeper` failover (POP-77, POP-78). A keeper Safe was rejected.
-12. **No per-hour or per-account controls on-chain.** Borrowing bursts are bounded only by cap headroom (P1 is the only fix). Accounts can't be frozen. Sanctioned direct callers are blocked only by the issuer tokens' and USDC's own lists.
+12. **No per-account controls on-chain.** Borrowing bursts are bounded by P1's hourly limit at launch (cap headroom in the baseline without P1). Accounts can't be frozen. Sanctioned direct callers are blocked only by the issuer tokens' and USDC's own lists.
 13. **The Oracle Safe is fast but unbounded** (D13: a plain Safe, as on BSC). Bounding it (a timelock or P3) is hardening, High, and not planned at launch; the monitor alerts on every admin call (POP-78).
 
 Open items: Linear is the source of truth (project Euler v2). Blockers: POP-70 (go/no-go), POP-84 (data), POP-50, POP-43, POP-55 (decisions), POP-77 (production keeper: owner and repo undecided), POP-78 (security alerts).
@@ -755,9 +763,10 @@ Open items: Linear is the source of truth (project Euler v2). Blockers: POP-70 (
 - **Stale prices:** an account holding a name with a stale price cannot borrow, withdraw (if indebted) or be liquidated until the price is fresh.
 - **Price bounds:** prices are bounded per push and per window. A wrong push within those bounds, or any admin price write, goes live.
 - **Pauses:** last until reversed. A vault-wide disable also blocks repay and liquidation while active.
-- **Risk limits:** set by Poppie's published policy and stock Euler settings, not by Poppie contracts. Borrow caps are kept close to current borrows and raised daily, so large borrows may hit "cap reached".
+- **Risk limits:** set by Poppie's published policy, stock Euler settings and the P1 hub guard's hourly borrow limit, so large borrows may wait for the next window (`LimitExceeded`).
+- **Hub guard (P1):** borrows go through P1's hook: `borrow(max)` reverts `AllCash`, a guardian pause reverts `Paused`, and the borrower and receiver are screened. Repay, liquidation and withdraw are never hooked.
 - **Origination fee:** charged only through Poppie's app and SDK (one extra borrow in the same batch); direct calls pay none.
-- **Sanctions:** Poppie screens in its app and SDK; on-chain, only the issuer tokens' and USDC's own lists apply.
+- **Sanctions:** Poppie screens in its app and SDK; on-chain, P1 checks the borrower and receiver on every `borrow` (Chainalysis oracle and denylist), and the issuer tokens' and USDC's own lists apply.
 - **Pause windows:** Poppie's app and SDK block deposits and withdrawals of a name during its issuer's published pause windows. Direct calls may revert because of the issuer's own pause. Borrowing, repaying and liquidation continue, but a paused name is not priced, so it can go stale.
 - **Overnight:** names are not priced in the overnight session until a second price source covers it, so they go stale overnight.
 - **Changes:** tightening takes effect immediately. Risk raises are immediate too, unless D12 is timelocked. Listings and route changes wait for the router timelock, if used.
