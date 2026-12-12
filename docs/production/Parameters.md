@@ -60,6 +60,33 @@ One hub at launch (D20). Every setting here is per hub; a later issuer's hub set
 | Euler Earn | **No Earn vault at launch** | One hub: lenders deposit directly. Earn adds a contract set, its own timelock on new strategies and cap increases, and P1 cannot screen Earn depositors (it sees the Earn vault). Trade-off: lenders must move into Earn when a second hub launches, and Poppie forgoes a performance fee until then. Add Earn before the second hub (Earn accepts P1 hubs: `test-peripheral/fork/EulerForkChecks.t.sol`) | Recommended; product decision (POP-43) |
 | Flash loans | Off (P1 `flashMode` 0) | D19. See section 7 | Recommended |
 
+**Reference: BSC production today** (read on-chain 2026-12-11; USDT vault `0xf494…208F`):
+
+| Setting | BSC (live) | Arbitrum recommendation | Note |
+| --- | --- | --- | --- |
+| Hubs | One USDT vault, about 40 Ondo collaterals | One USDC hub (Reality) | Same shape |
+| Governance | `governorAdmin` and router `governor` are the Poppie Safe directly (2-of-3). The `GovernorAccessControlEmergency` and 24 h timelocks are deployed but not in the control path (since about 2026-11-04) | `GovernorAccessControlEmergency`, `MS_OPS` instant (D12) | BSC has no tighten-only emergency key in practice; Arbitrum adds one plus D21 |
+| Hook | None (`hookConfig` = `(0, 0)`) | P1 | |
+| Interest fee | 25% | 20% | |
+| Max liquidation discount | 15% | 15% | Same |
+| Liquidation cool-off | 10 s | 1 s | BSC script comment: "about 3–4 BSC blocks" |
+| Caps | Supply 1M USDT, borrow 900k USDT | From the exit-depth rule (section 4) | BSC caps are far above BSC usage |
+| IRM | Kink: 0% base, 5% at 80%, 200% at 100% | 4% floor, 12% at 80%, 100% at 100% | BSC has no rate floor |
+| Fee receiver | Set: a 1-of-2 Safe `0xa6e8…EEf6` | Reserve Safe | |
+| Earn | **None.** No vault from BSC's EulerEarn factory (`0xc456…0cb1`, 5 vaults) holds the USDT vault's shares; lenders deposit directly | See below | |
+| Usage | About $108k supplied, $57k borrowed (52% utilization) | — | |
+
+**Earn at launch: the option.** The recommendation above (no Earn until the second hub) follows BSC. Launching with Earn is reasonable if a second issuer is likely within months, because it avoids asking lenders to move later. If chosen:
+- one Earn vault over the Reality hub, owner and curator `MS_OPS`;
+- an Earn timelock ≥ 1 day on new strategies and cap raises (Earn's own; it is a lender protection and slows only loosening);
+- lenders may still deposit into the hub directly;
+- the monitor adds its Earn alerts (`Monitor.md`, section 4.7);
+- the performance fee is a product choice (0–10% is typical), on top of the hub's interest fee;
+- accept that P1's screening sees the Earn vault, not its depositors (Earn deposits are unscreened on-chain);
+- the curator's allocation must respect P1: an Earn reallocation is a hub deposit or withdrawal, never a borrow, so the hourly limit does not apply to it.
+
+Evidence that it works: Earn accepts a P1 hub as a strategy on an Arbitrum fork (`test-peripheral/fork/EulerForkChecks.t.sol`). Not yet tested: an Earn deposit through P1's hook end to end (POP-33).
+
 **Revenue and the reserve.** At $200k of borrows, 10% average borrow rate and a 20% fee, the hub earns about $4k a year. The reserve cannot be built from fees at launch scale; it must be seeded. Route the interest fee to the reserve until it is at target.
 
 ## 4. Per-name LTVs and supply caps
