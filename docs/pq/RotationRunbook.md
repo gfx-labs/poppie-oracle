@@ -40,16 +40,16 @@ cast calldata "addOwnerWithThreshold(address,uint256)" $NEW_OWNER $THRESHOLD
 cast calldata "removeOwner(address,address,uint256)" $PREV_OWNER $OLD_OWNER $THRESHOLD
 ```
 
-**Check:** `getOwners()` no longer lists the old owner; `getThreshold()` is unchanged (2-of-3).
+**Check:** `getOwners()` no longer lists the old owner; `getThreshold()` is unchanged (the Safe's recommended threshold: `docs/production/Operations.md`, section 2).
 
 If the threshold of honest owners can no longer be met, the Safe is lost: go straight to step 2 from the other Safe only if it holds the role; otherwise the role cannot be recovered on-chain.
 
 ## 2. Move the oracle and adapter admin
 
-Two-step. Step one is signed by the current admin (Oracle Safe); step two by the new admin.
+Two-step. Step one is signed by the current admin; step two by the new admin. The oracle's admin is the Oracle Safe; the adapter's is `MS_OPS` (`zeroContracts/Design.md`, "Poppie contracts: three address slots").
 
 ```sh
-cast calldata "transferAdmin(address)" $NEW_ADMIN      # to $ORACLE, then to $ADAPTER, from the Oracle Safe
+cast calldata "transferAdmin(address)" $NEW_ADMIN      # to $ORACLE from the Oracle Safe; to $ADAPTER from MS_OPS
 cast calldata "acceptAdmin()"                          # to $ORACLE, then to $ADAPTER, from $NEW_ADMIN
 ```
 
@@ -77,7 +77,7 @@ cast calldata "grantRole(bytes32,address)" $ROLE $NEW_HOLDER  # then revokeRole(
 
 ### 4a. Keeper is a plain KMS EOA (launch configuration, D14)
 
-1. Create a new KMS key version or key (Pulumi `poppie-keeper-<chain>`; the old version is never destroyed: key-version destroy is denied by policy).
+1. Use the **standby keeper key created at setup** (`docs/production/Operations.md`, section 2). Creating a new key version during an incident is blocked by the production deny policy on `cryptoKeyVersions.create` (oracleSystem `infra/README.md`) unless an org admin lifts it first. The old version is never destroyed: key-version destroy is denied by policy.
 2. Get its address: `POPPIE_KMS_KEY_NAME=<version> go run ./cmd/keeper-address` (oracleSystem). Fund it with ETH for gas.
 3. Stop the keeper service (pause the Cloud Scheduler job) so the old and new key do not race nonces.
 4. From the Oracle Safe:

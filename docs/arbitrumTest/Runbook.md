@@ -206,7 +206,7 @@ Tracked in Linear: POP-84 (Chainlink, second source, RPC) and POP-70 (Backed / E
 
 - **Chainlink:**
   - ~~Data Streams username and HMAC secret~~ Received 2026-12-02 as a dev set, plus a Candlestick API key (see "Chainlink dev keys" below).
-  - **Still open:** entitlement to the Arbitrum equity feed IDs in oracleSystem `pkg/chains/arbitrum_xstocks_gen.go` and `arbitrum_reality.go`. At minimum we need AAPL's and NVDA's regular, extended and overnight v11 feeds; the dev keys can't read any of them yet.
+  - **Still open:** entitlement to the Arbitrum equity feed IDs in oracleSystem `pkg/issuers/xstocks/arbitrum_gen.go` and `pkg/issuers/reality/arbitrum_gen.go`. At minimum we need AAPL's and NVDA's regular, extended and overnight v11 feeds; the dev keys can't read any of them yet.
 - **Second source:**
   - Alpha Vantage: a premium key with `REALTIME_BULK_QUOTES`; is the BSC `poppie-alphavantage-api-key` on that plan?
   - Polygon: any key with stock snapshots.
