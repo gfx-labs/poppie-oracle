@@ -12,9 +12,6 @@ interface IRealityToken {
 /// (deployments/arbitrum-reality-assets.json, oracleSystem scripts/v2/gen_arbitrum_reality.py).
 /// Another issuer (e.g. Backed xStocks, parked) gets its own library with the same shape.
 library RealityIssuer {
-    /// @dev P2 EscrowGuard group for every Reality escrow.
-    address internal constant P2_GROUP = address(2);
-
     /// @notice Price of one whole token, 18 dp, from the equity price (18 dp).
     function price(address token, uint256 equity18) internal view returns (uint128) {
         uint8 dec = IRealityToken(token).decimals();

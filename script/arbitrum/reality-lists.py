@@ -13,11 +13,11 @@ Instance record (after ListRealityArb; its "ESCROW <token> <escrow> <seeded>" li
   reality-lists.py --retire [--instance INSTANCE.json]
     RETIRE_ASSETS / RETIRE_ESCROWS / RETIRE_NAMES for c-reality-only.sh step 1: Backed plus dropped Reality names
   reality-lists.py --instance-out OUT --mode fork|live --escrows ESCROWS.txt --new ADDRESSES.txt \
-      --oracle .. --adapter .. --keeper .. --max-price-age .. --commit .. --deploy-block ..
+      --oracle .. --adapter .. --keeper .. --commit .. --deploy-block ..
       a fresh instance from DeployV2Arb's "ADDR" lines
 Instance files are manifests (deployments/arbitrum-c.json, see script/arbitrum/manifest.py). A fresh instance starts from the
-committed manifest and gets only addresses, deployment block/commit/mode and collateral; --max-price-age is accepted but intent
-(oracle.maxPriceAge) is read from the manifest. MODE=live also writes the instance into deployments/arbitrum-c.json.
+committed manifest and gets only addresses, deployment block/commit/mode and collateral (intent stays as in the manifest).
+MODE=live also writes the instance into deployments/arbitrum-c.json.
 """
 import argparse, datetime, json, sys
 
@@ -47,7 +47,7 @@ def lists(a):
           f"{sum(1 for x in assets if x['ticker'] in prices)} with a price", file=sys.stderr)
 
 
-def collateral(escrows_txt, bands):
+def collateral(escrows_txt, bands, default_band):
     a = {x["token"].lower(): x for x in json.load(open(ASSETS))["assets"]}
     out = []
     for line in open(escrows_txt):
@@ -57,7 +57,7 @@ def collateral(escrows_txt, bands):
         x = a[p[1].lower()]
         out.append({"symbol": x["symbol"], "ticker": x["ticker"], "issuer": "reality", "asset": x["token"],
                     "token": x["token"], "feeds": x["feeds"], "feedV8": x["feeds"].get("single", ""),
-                    "escrow": p[2], "seeded": p[3] == "true", "band": bands.get(x["token"].lower(), "C")})
+                    "escrow": p[2], "seeded": p[3] == "true", "band": bands.get(x["token"].lower(), default_band)})
     return out
 
 
@@ -84,7 +84,7 @@ def record(a):
     today = datetime.date.today().isoformat()
     inst = load_instance(a.instance if not a.new else None)  # fresh: the committed manifest is the template
     bands = {x["token"].lower(): x["band"] for x in coll(inst)}
-    reality = collateral(a.escrows, bands)
+    reality = collateral(a.escrows, bands, inst["hubs"][0]["defaultBand"])
     if a.new:
         inst["deployment"].update(deployedAt=today, deployBlock=int(a.deploy_block), commit=a.commit, mode=a.mode)
         inst["oracle"].update(address=a.oracle, adapter=a.adapter)
@@ -125,7 +125,7 @@ def main():
     ap.add_argument("--escrows")
     ap.add_argument("--new", help="DeployV2Arb ADDR lines: write a fresh instance")
     ap.add_argument("--retire", action="store_true", help="print RETIRE_* for c-reality-only.sh step 1")
-    for k in ("oracle", "adapter", "keeper", "max-price-age", "commit", "deploy-block"):
+    for k in ("oracle", "adapter", "keeper", "commit", "deploy-block"):
         ap.add_argument("--" + k)
     a = ap.parse_args()
     if a.retire:

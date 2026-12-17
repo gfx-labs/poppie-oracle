@@ -102,6 +102,17 @@ library AmountCap {
         return (mantissa << 6) | exponent;
     }
 
+    /// @notice Raw cap for an exact `amount`: the smallest mantissa in [100, 1023] (largest exponent) that represents it.
+    function encodeAmount(uint256 amount) internal pure returns (uint16) {
+        uint256 x = amount * 100;
+        for (uint256 e = 64; e > 0; --e) {
+            uint256 p = 10 ** (e - 1);
+            // forge-lint: disable-next-line(unsafe-typecast) bounded by the check
+            if (x % p == 0 && x / p >= 100 && x / p < 1024) return encode(uint16(x / p), uint16(e - 1));
+        }
+        revert("cap not encodable");
+    }
+
     function decode(uint16 cap) internal pure returns (uint256) {
         if (cap == 0) return type(uint256).max;
         return 10 ** (cap & 63) * (cap >> 6) / 100;

@@ -6,13 +6,14 @@
 #   MODE=fork script/arbitrum/c-stage.sh S1            anvil fork; nothing is sent to Arbitrum
 #   MODE=fork FORK_RPC=http://127.0.0.1:8550 C_JSON=... script/arbitrum/c-stage.sh S0   reuse a running fork
 #   MODE=live CONFIRM=1 script/arbitrum/c-stage.sh S1  human-only: on-chain writes from the dev wallet
-#   script/arbitrum/c-stage.sh S1 --check-only          read and assert only
+#   script/arbitrum/c-stage.sh S1 --check-only          read, then CheckConfig against the manifest with S1 applied
 # Steps (idempotent; each skipped when already in place):
 #   1. read every hook config and P1's hub config; classify the current stage
 #   2. preflight: the dev wallet governs the hub and every escrow; P1 is configured and not paused
 #   3. configure first: P1.setHub with the stage's fee; for S0, P2.setEscrow/setSkimDisabled where missing
 #   4. then hook: one atomic EVC batch of setHookConfig on every escrow not yet at the target (~2.7M gas for 89)
-#   5. read back and assert; record the stage in the manifest (live: deployments/arbitrum-c.json; fork: $LOGS/instance-c.json)
+#   5. write the manifest with the stage applied (stages.<id> copied into hubs[0]) to deployments/fork/c-stage.json, run CheckConfig on it
+#      (fails on any DIFF: the whole instance, not only the stage), then record it (live: deployments/arbitrum-c.json; fork: deployments/fork/arbitrum-c.json)
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 STAGE=${1:?usage: c-stage.sh S0|S1 [--check-only]}; CHECK_ONLY=${2:-}
@@ -25,7 +26,34 @@ stage_params "$STAGE"
 
 log "1. current state"
 stage_read
-if [ -n "$CHECK_ONLY" ]; then stage_assert "$STAGE" --cached; exit 0; fi
+CAND=deployments/fork/c-stage.json # candidate manifest (CheckConfig reads only ./deployments)
+if [ "$MODE" = live ]; then SRC=$MANIFEST_C; else SRC=${C_JSON:-$MANIFEST_C}; fi
+mkdir -p "$(dirname "$CAND")"
+stage_manifest() { # the manifest with the stage applied, to $CAND
+  python3 - "$STAGE" "$SRC" "$CAND" "$(cast block-number --rpc-url $R)" <<'EOF'
+import datetime, json, sys
+stage, src, out, block = sys.argv[1:5]
+def apply(m):
+    st, h = m["stages"][stage], m["hubs"][0]
+    p, t, rcv = h["p1"], st["escrowHook"]["target"], st["originationFeeReceiver"]
+    m["stage"] = dict(id=stage, at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), block=int(block),
+        hub=f"P1 HubGuard, ops {st['hubHookOps']}; fee {st['p1FeeBps']} bps" + (f" to {rcv}" if rcv else "")
+            + f", {p['limitUsdc6'] / 1e6:g} USDC per {p['windowSec']}s, flash " + ("on" if p["flash"] else "off"),
+        escrows=f"P2 EscrowGuard, ops {st['escrowHook']['ops']} (skim disabled via P2)" if t
+            else f"stock skim block: hook config (address(0), ops {st['escrowHook']['ops']}); P2 storage left in place")
+    m["deployment"]["design"] = {
+        "S0": "v2, Reality only (POP-98), stage S0: audited oracle + adapter, stock Euler, P1 HubGuard on the hub, P2 EscrowGuard on every escrow; no P3-P5",
+        "S1": "v2, Reality only (POP-98), stage S1 = launch configuration (D19 amended 2026-12-10): audited oracle + adapter, stock Euler, P1 HubGuard on the hub (fee 0), stock (address(0), OP_SKIM) on every escrow; P2 detached; no P3-P5",
+    }[stage]
+    h["hookOps"], h["escrowHook"] = st["hubHookOps"], dict(st["escrowHook"])
+    h["p1"]["feeBps"] = st["p1FeeBps"]
+    h["p1"]["feeReceiver"] = m["roles"]["originationFeeReceiver"] = rcv
+    m["p2"]["installed"] = stage == "S0"
+    return m
+open(out, "w").write(json.dumps(apply(json.load(open(src))), indent=2) + "\n")
+EOF
+}
+if [ -n "$CHECK_ONLY" ]; then stage_manifest; check_config "$CAND"; exit; fi
 
 log "2. preflight"
 [ "$(lc "$(c $HUB 'governorAdmin()(address)')")" = "$(lc $W)" ] || { echo "dev wallet is not the hub governor"; exit 1; }
@@ -86,33 +114,7 @@ else
 fi
 
 log "5. verify and record"
-stage_assert "$STAGE"
-python3 - "$STAGE" "$MODE" "$LOGS" "$(cast block-number --rpc-url $R)" <<'EOF'
-import datetime, json, os, sys
-stage, mode, logs, block = sys.argv[1:5]
-desc = {
-    "S0": {"hub": "P1 HubGuard, ops 20579; fee 50 bps to the Oku agent, 10 USDC/h, flash off",
-           "escrows": "P2 EscrowGuard, ops 63 (skim disabled via P2)"},
-    "S1": {"hub": "P1 HubGuard, ops 20579; fee 0, 10 USDC/h (stand-in for POP-43), flash off",
-           "escrows": "stock skim block: hook config (address(0), OP_SKIM=32); P2 storage left in place"},
-}[stage]
-design = {
-    "S0": "v2, Reality only (POP-98), stage S0: audited oracle + adapter, stock Euler, P1 HubGuard on the hub, P2 EscrowGuard on every escrow; no P3-P5",
-    "S1": "v2, Reality only (POP-98), stage S1 = launch configuration (D19 amended 2026-12-10): audited oracle + adapter, stock Euler, P1 HubGuard on the hub (fee 0), stock (address(0), OP_SKIM) on every escrow; P2 detached; no P3-P5",
-}[stage]
-rec = dict(id=stage, at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), block=int(block), **desc)
-def apply(m):
-    st, h = m["stages"][stage], m["hubs"][0]
-    m["stage"] = rec
-    m["deployment"]["design"] = design
-    h["hookOps"], h["escrowHook"] = st["hubHookOps"], dict(st["escrowHook"])
-    h["p1"]["feeBps"] = st["p1FeeBps"]
-    h["p1"]["feeReceiver"] = m["roles"]["originationFeeReceiver"] = st["originationFeeReceiver"]
-    m["p2"]["installed"] = stage == "S0"
-    return m
-manifest = "deployments/arbitrum-c.json"
-out = manifest if mode == "live" else os.path.join(logs, "instance-c.json")
-src = manifest if mode == "live" else os.environ.get("C_JSON") or manifest
-open(out, "w").write(json.dumps(apply(json.load(open(src))), indent=2) + "\n")
-print("  recorded stage", stage, "in", out)
-EOF
+stage_manifest
+check_config "$CAND"
+if [ "$MODE" = live ]; then OUT=$MANIFEST_C; else OUT=$FORK_JSON; fi
+cp "$CAND" "$OUT"; echo "  recorded stage $STAGE in $OUT"

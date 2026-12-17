@@ -6,17 +6,19 @@ import {EulerRouter} from "euler-price-oracle/EulerRouter.sol";
 import {ArbAddresses} from "../script/arbitrum/ArbAddresses.sol";
 import {IGenericFactory, IEVault, AmountCap} from "./EulerInterfaces.sol";
 import {IPoppieEulerOracle} from "../src/interfaces/IPoppieEulerOracle.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {PoppieEulerAdapter} from "../src/PoppieEulerAdapter.sol";
 import {EscrowGuard} from "../src/peripheral/capability/EscrowGuard.sol";
 import {RealityIssuer} from "./issuers/RealityIssuer.sol";
 
 /// @notice List Reality rTokens on an existing Arbitrum test instance (C, POP-98), idempotently:
-///   - not configured on the oracle: configure (breaker 20%, cumulative 30%), register the base on the adapter,
-///     route rToken/USD to the adapter, create the escrow (skim blocked, resolved vault, hub LTV 50/60).
-///     Skim block per HOOK_MODE: `p2` (stage S0: P2 hook, group Reality, setSkimDisabled) or `stock` (stage S1,
-///     the launch configuration: hook config (address(0), OP_SKIM), no hook target). c-reality-only.sh reads the
-///     mode from the chain, so a rerun after c-stage.sh keeps every escrow in the instance's stage. Escrow supply cap: 10 tokens when seeded, 0 otherwise.
+///   - not configured on the oracle: configure (breaker and cumulative cap from the name's band), register the base on
+///     the adapter, route rToken/USD to the adapter, create the escrow (resolved vault, hub LTVs from the band).
+///     Skim block per hubs[0].escrowHook in the manifest: target null = stock hook config (address(0), ops, stage S1,
+///     the launch configuration); target set = P2 (group Reality, setSkimDisabled, hook (P2, ops), stage S0).
+///     Escrow supply cap: hubs[0].escrowCapTokens when seeded, 0 otherwise.
 ///   - configured but unseeded, with a price: adminSetPrice (equity x uiMultiplier) and open the escrow cap.
+/// A name's band is its manifest collateral entry's (any hub), else hubs[0].defaultBand.
 /// Names nobody can price yet (feeds not entitled, POP-84) are listed unseeded with a zero cap; rerun with a
 /// price later to seed them. The keeper skips them as `unseeded` until then.
 /// Env (aligned lists, from script/arbitrum/c-reality-only.sh):
@@ -24,16 +26,13 @@ import {RealityIssuer} from "./issuers/RealityIssuer.sol";
 ///   ESCROWS   existing escrow per rToken, or the zero address
 ///   PRICES18  equity price, 18 dp, or 0 (no readable feed: stays unseeded)
 ///   ORACLE, ADAPTER, ROUTER, HUB, P2
-///   HOOK_MODE p2 (default) | stock
+///   MANIFEST  default deployments/arbitrum-c.json
 contract ListRealityArb is Script {
-    uint32 internal constant ESCROW_OPS = 63; // DEPOSIT|MINT|WITHDRAW|REDEEM|TRANSFER|SKIM
-    uint32 internal constant OP_SKIM = 32;
-    uint16 internal constant BREAKER_BPS = 2000;
-    uint16 internal constant CUM_CAP_BPS = 3000;
-    uint16 internal constant LTV_BORROW = 5000;
-    uint16 internal constant LTV_LIQ = 6000;
+    using SafeCast for uint256;
+
     uint16 internal constant ZERO_CAP = 1; // AmountCap raw 1 decodes to 0 (raw 0 means "no cap")
 
+    string internal j;
     IPoppieEulerOracle internal oracle;
     PoppieEulerAdapter internal adapter;
     EulerRouter internal router;
@@ -42,10 +41,14 @@ contract ListRealityArb is Script {
     address[] internal assets;
     address[] internal escrows;
     uint256[] internal prices;
-    bool internal stock; // HOOK_MODE=stock: (address(0), OP_SKIM) on every escrow, P2 not used
+    address[] internal bandTokens; // the manifest's collateral tokens (every hub) and their bands, aligned
+    string[] internal bandNames;
+    address internal hookTarget; // address(0) = stock hook config, P2 not used
+    uint32 internal hookOps;
 
     function run() external {
         require(block.chainid == ArbAddresses.CHAIN_ID, "not Arbitrum One");
+        j = vm.readFile(vm.envOr("MANIFEST", string("deployments/arbitrum-c.json")));
         oracle = IPoppieEulerOracle(vm.envAddress("ORACLE"));
         adapter = PoppieEulerAdapter(vm.envAddress("ADAPTER"));
         router = EulerRouter(vm.envAddress("ROUTER"));
@@ -54,10 +57,11 @@ contract ListRealityArb is Script {
         assets = vm.envAddress("ASSETS", ",");
         escrows = vm.envAddress("ESCROWS", ",");
         prices = vm.envUint("PRICES18", ",");
-        string memory mode = vm.envOr("HOOK_MODE", string("p2"));
-        stock = keccak256(bytes(mode)) == keccak256("stock");
-        require(stock || keccak256(bytes(mode)) == keccak256("p2"), "HOOK_MODE must be p2 or stock");
         require(assets.length == escrows.length && assets.length == prices.length, "list lengths");
+        bandTokens = abi.decode(vm.parseJson(j, ".hubs[*].collateral[*].token"), (address[]));
+        bandNames = abi.decode(vm.parseJson(j, ".hubs[*].collateral[*].band"), (string[]));
+        hookTarget = _isNull(".hubs[0].escrowHook.target") ? address(0) : address(p2);
+        hookOps = _u(".hubs[0].escrowHook.ops").toUint32();
 
         vm.startBroadcast();
         (, address w,) = vm.readCallers();
@@ -72,7 +76,6 @@ contract ListRealityArb is Script {
             if (prices[i] != 0) _seed(i);
         }
         vm.stopBroadcast();
-        check();
         for (uint256 i; i < assets.length; ++i) {
             console.log("ESCROW", assets[i], escrows[i], oracle.getAssetConfig(assets[i]).lastPrice != 0);
         }
@@ -87,9 +90,11 @@ contract ListRealityArb is Script {
         address[] memory a = new address[](n);
         uint16[] memory cb = new uint16[](n);
         uint16[] memory cc = new uint16[](n);
-        uint256 j;
+        uint256 k;
         for (uint256 i; i < assets.length; ++i) {
-            if (!oracle.getAssetConfig(assets[i]).configured) (a[j], cb[j], cc[j++]) = (assets[i], BREAKER_BPS, CUM_CAP_BPS);
+            if (oracle.getAssetConfig(assets[i]).configured) continue;
+            string memory b = _band(assets[i]);
+            (a[k], cb[k], cc[k++]) = (assets[i], _u(string.concat(b, ".breakerBps")).toUint16(), _u(string.concat(b, ".cumCapBps")).toUint16());
         }
         oracle.configureAssets(a, cb, cc);
     }
@@ -100,47 +105,37 @@ contract ListRealityArb is Script {
         router.govSetConfig(a, ArbAddresses.USD, address(adapter));
         e = IGenericFactory(ArbAddresses.EVAULT_FACTORY).createProxy(address(0), true, abi.encodePacked(a, address(0), address(0)));
         IEVault(e).setCaps(ZERO_CAP, 0); // opened by _seed
-        if (stock) {
-            IEVault(e).setHookConfig(address(0), OP_SKIM); // stock skim block (stage S1, launch configuration)
-        } else {
-            p2.setEscrow(e, RealityIssuer.P2_GROUP);
+        if (hookTarget != address(0)) {
+            address group = vm.parseJsonAddress(j, ".p2.groups.reality");
+            p2.setEscrow(e, group);
             p2.setSkimDisabled(e, true);
-            IEVault(e).setHookConfig(address(p2), ESCROW_OPS); // configure first, then hook
         }
+        IEVault(e).setHookConfig(hookTarget, hookOps); // configure first, then hook
         router.govSetResolvedVault(e, true);
-        hub.setLTV(e, LTV_BORROW, LTV_LIQ, 0);
+        string memory b = _band(a);
+        hub.setLTV(e, _u(string.concat(b, ".borrowLtv")).toUint16(), _u(string.concat(b, ".liqLtv")).toUint16(), 0);
     }
 
     function _seed(uint256 i) internal {
         IPoppieEulerOracle.AssetConfig memory c = oracle.getAssetConfig(assets[i]);
         if (c.lastPrice != 0 || c.paused) return; // seeded already, or paused (re-seed by hand)
         oracle.adminSetPrice(assets[i], RealityIssuer.price(assets[i], prices[i]));
-        IEVault(escrows[i]).setCaps(AmountCap.encode(100, uint16(RealityIssuer.decimals(assets[i])) + 1), 0); // 10 tokens
+        IEVault(escrows[i]).setCaps(AmountCap.encodeAmount(_u(".hubs[0].escrowCapTokens") * 10 ** RealityIssuer.decimals(assets[i])), 0);
     }
 
-    function check() public view {
-        for (uint256 i; i < assets.length; ++i) {
-            address a = assets[i];
-            IEVault e = IEVault(escrows[i]);
-            require(oracle.getAssetConfig(a).configured, "configured");
-            require(e.asset() == a && e.oracle() == address(0), "escrow");
-            (address ht, uint32 ops) = e.hookConfig();
-            if (stock) {
-                require(ht == address(0) && ops == OP_SKIM, "escrow hook (stock skim block)");
-            } else {
-                require(ht == address(p2) && ops == ESCROW_OPS, "escrow hook (P2)");
-                require(p2.skimDisabled(address(e)), "skim");
-            }
-            require(router.getConfiguredOracle(a, ArbAddresses.USD) == address(adapter), "route");
-            require(router.resolvedVaults(a) == address(0), "asset resolved (PATH-2)");
-            require(router.resolvedVaults(address(e)) == a, "escrow resolved");
-            require(hub.LTVBorrow(address(e)) == LTV_BORROW && hub.LTVLiquidation(address(e)) == LTV_LIQ, "LTV");
-            (uint16 supplyCap,) = e.caps();
-            if (oracle.getAssetConfig(a).lastPrice != 0) {
-                require(supplyCap != ZERO_CAP, "seeded escrow must be open"); // price freshness: the keeper's job
-            } else {
-                require(supplyCap == ZERO_CAP, "unseeded escrow must stay closed");
-            }
+    /// @dev Manifest key of the asset's band: its collateral entry's (any hub), else hubs[0].defaultBand.
+    function _band(address token) internal view returns (string memory) {
+        for (uint256 i; i < bandTokens.length; ++i) {
+            if (bandTokens[i] == token) return string.concat(".bands.", bandNames[i]);
         }
+        return string.concat(".bands.", vm.parseJsonString(j, ".hubs[0].defaultBand"));
+    }
+
+    function _u(string memory key) internal view returns (uint256) {
+        return vm.parseJsonUint(j, key);
+    }
+
+    function _isNull(string memory key) internal view returns (bool) {
+        return !vm.keyExistsJson(j, key) || keccak256(bytes(vm.parseJsonString(j, key))) == keccak256("null");
     }
 }

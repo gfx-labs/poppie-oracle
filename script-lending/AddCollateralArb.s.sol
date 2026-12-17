@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
+// Legacy (instance A, retired); not manifest-driven.
+
 import {Script, console} from "forge-std/Script.sol";
 import {EulerRouter} from "euler-price-oracle/EulerRouter.sol";
 import {ArbAddresses} from "../script/arbitrum/ArbAddresses.sol";

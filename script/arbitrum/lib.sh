@@ -1,6 +1,7 @@
 # Shared helpers for the Arbitrum test-instance runners. Source after setting MODE (fork|live) and LOGS.
 #   chain_init            start anvil (fork) or select live; sets R, SIGN, FSIGN
 #   load_instance A|B|C   instance addresses: A|B from deployments/archive/arbitrum-ab.json, C from deployments/arbitrum-c.json ($C_JSON)
+#   check_config MANIFEST                    CheckConfig.s.sol: diff MANIFEST (under ./deployments) against the chain at $R; fails on DIFF
 #   send STEP DESC to sig args...            send a tx; record hash; stop on revert
 #   expect_revert STEP DESC ERRSIG to sig... eth_call must revert with ERRSIG
 #   expect_ok STEP DESC to sig args...       eth_call must succeed
@@ -21,6 +22,8 @@ print(" ".join(f"{k}={v}" for k, v in dict(
 EOF
 )"
 ZERO=0x0000000000000000000000000000000000000000
+MANIFEST_C=deployments/arbitrum-c.json
+FORK_JSON=deployments/fork/arbitrum-c.json # fork runs write their manifest copy here (CheckConfig reads only ./deployments)
 BATCH_SIG='batch((address,address,uint256,bytes)[])'
 MAXU=$(cast max-uint)
 
@@ -68,6 +71,12 @@ EOF
 )"
 }
 
+check_config() {
+  local out rc=0
+  out=$(MANIFEST=$1 FOUNDRY_PROFILE=arb-lending forge script script-lending/CheckConfig.s.sol --rpc-url "$R" 2>&1) || rc=$?
+  { grep -E '^ *(DIFF|UNSET|CHECKED)' <<<"$out" || true; } | sed 's/^ *//' | tee "$LOGS/checkconfig.txt"
+  [ $rc = 0 ] || { echo "CheckConfig failed on $1"; grep -E '^Error' <<<"$out" | sed -E 's#https?://[^ ]*#<url>#g' | head -3; return 1; }
+}
 log() { printf '\n== [%s] %s\n' "${INSTANCE:-}" "$*"; }
 rec() { printf '%s\t%s\t%s\t%s\n' "${INSTANCE:-}" "$1" "$2" "$3" >>"$LOGS/results.tsv"; }
 c() { cast call "$@" --rpc-url "$R" | head -1 | cut -d' ' -f1; }

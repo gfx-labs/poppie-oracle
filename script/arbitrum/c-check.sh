@@ -6,8 +6,9 @@
 #   N   expected reverts: borrow(max) AllCash; skim SkimDisabled (S0) or E_OperationDisabled (S1);
 #       S0: a borrow without the fee leg reverts FeeShort; S1: it succeeds
 #   G   P1 guardian pause: borrow reverts Paused, repay passes; unpause
-#   L   liquidation and seizure, in one atomic EVC batch: cut rAAPL's LTV to 20/25 (ramp 0), the dev wallet's main
-#       account liquidates sub-account 1, takes over and repays the debt, restores 50/60; return the seized shares
+#   L   liquidation and seizure, in one atomic EVC batch: cut rAAPL's LTV to CUT_BORROW/CUT_LIQ (ramp 0), the dev wallet's
+#       main account liquidates sub-account 1, takes over and repays the debt, restores the band's LTVs from the manifest
+#       (rAAPL's collateral entry -> bands.<band>); return the seized shares
 #   E   unwind: repay, disable the controller, redeem escrow and hub shares; end state clean
 # Usage:
 #   MODE=fork script/arbitrum/c-check.sh                     anvil fork (default)
@@ -23,6 +24,14 @@ source script/arbitrum/c-stage-lib.sh
 chain_init
 load_instance C
 SUPPLY=${SUPPLY:-2000000} BORROW=${BORROW:-500000}
+CUT_BORROW=2000 CUT_LIQ=2500 # test inputs: the LTV cut that makes sub-account 1 liquidatable
+eval "$(python3 - <<'EOF'
+import json, os
+m = json.load(open(os.environ.get("C_JSON") or "deployments/arbitrum-c.json"))
+c = next(x for x in m["hubs"][0]["collateral"] if x["symbol"] == "rAAPL")
+print("LTV_BORROW={borrowLtv} LTV_LIQ={liqLtv}".format(**m["bands"][c["band"]]))
+EOF
+)"
 if [ "$MODE" = live ]; then [ "${CONFIRM:-}" = 1 ] || { echo "live mode writes to Arbitrum One: rerun with CONFIRM=1"; exit 1; }
   SIGN+=(--gas-limit 3000000) # EVC batches: plain estimates under-provision the deferred checks; unused gas is refunded
 else cast rpc anvil_setBalance $W 0xDE0B6B3A7640000 --rpc-url $R >/dev/null; fi
@@ -81,23 +90,23 @@ SC=L
 # the debt taken over, release, restore the LTV. Atomic, because live third-party liquidators take the position
 # within seconds of a standalone LTV cut (2026-12-11: 0x139a...e45a liquidated sub-account 1 between our two txs).
 wait_until $(( $(now) + 2 )) # liquidation cool-off (1 s) since the borrow
-LQ=("$(item $HUB $W "$(cast calldata 'setLTV(address,uint16,uint16,uint32)' $E_RAAPL 2000 2500 0)")"
+LQ=("$(item $HUB $W "$(cast calldata 'setLTV(address,uint16,uint16,uint32)' $E_RAAPL $CUT_BORROW $CUT_LIQ 0)")"
     "$(item $EVC $ZERO "$(cast calldata 'enableController(address,address)' $W $HUB)")"
     "$(item $EVC $ZERO "$(cast calldata 'enableCollateral(address,address)' $W $E_RAAPL)")"
     "$(item $HUB $W "$(cast calldata 'liquidate(address,address,uint256,uint256)' $S1 $E_RAAPL $MAXU 1)")"
     "$(item $HUB $W "$(cast calldata 'repay(uint256,address)' $MAXU $W)")"
     "$(item $HUB $W "$(cast calldata 'disableController()')")"
     "$(item $EVC $ZERO "$(cast calldata 'disableCollateral(address,address)' $W $E_RAAPL)")"
-    "$(item $HUB $W "$(cast calldata 'setLTV(address,uint16,uint16,uint32)' $E_RAAPL 5000 6000 0)")")
+    "$(item $HUB $W "$(cast calldata 'setLTV(address,uint16,uint16,uint32)' $E_RAAPL $LTV_BORROW $LTV_LIQ 0)")")
 expect_revert L1 "liquidate without the LTV cut (account healthy)" 'E_MinYield()' $EVC "$BATCH_SIG" "$(batch "${LQ[@]:1:6}")"
 expect_ok L2 "simulate: cut LTV, liquidate, repay, release, restore" $EVC "$BATCH_SIG" "$(batch "${LQ[@]}")"
 d0=$(c $HUB 'debtOf(address)(uint256)' $S1)
-send L3 "EVC batch: LTV 20/25, liquidate sub-account 1 (repay max, min yield 1), repay taken-over debt, release, LTV 50/60" $EVC "$BATCH_SIG" "$(batch "${LQ[@]}")"
+send L3 "EVC batch: LTV $CUT_BORROW/$CUT_LIQ, liquidate sub-account 1 (repay max, min yield 1), repay taken-over debt, release, LTV $LTV_BORROW/$LTV_LIQ" $EVC "$BATCH_SIG" "$(batch "${LQ[@]}")"
 seized=$(bal $E_RAAPL $W)
 [ "$seized" != 0 ] || { echo "nothing seized"; exit 1; }
 note L4 "debt repaid by the liquidation (USDC 6dp)" "$(( d0 - $(c $HUB 'debtOf(address)(uint256)' $S1) ))"
 note L4 "seized rAAPL escrow shares held by the dev wallet" "$seized"
-[ "$(c $HUB 'LTVLiquidation(address)(uint16)' $E_RAAPL)" = 6000 ] || { echo "rAAPL LTV not restored"; exit 1; }
+[ "$(c $HUB 'LTVBorrow(address)(uint16)' $E_RAAPL)" = $LTV_BORROW ] && [ "$(c $HUB 'LTVLiquidation(address)(uint16)' $E_RAAPL)" = $LTV_LIQ ] || { echo "rAAPL LTV not restored"; exit 1; }
 send L6 "return seized shares to sub-account 1" $E_RAAPL 'transferFromMax(address,address)' $W $S1
 
 log "E. unwind"
@@ -114,7 +123,7 @@ send E3 "redeem sub-account 1 escrow shares -> dev wallet" $EVC "$BATCH_SIG" \
   "$(batch "$(item $E_RAAPL $S1 "$(cast calldata 'redeem(uint256,address,address)' "$(bal $E_RAAPL $S1)" $W $S1)")")"
 send E4 "hub.redeem all" $HUB 'redeem(uint256,address,address)' "$(bal $HUB $W)" $W $W
 [ "$(c $HUB 'debtOf(address)(uint256)' $S1)" = 0 ] && [ "$(c $HUB 'debtOf(address)(uint256)' $W)" = 0 ] || { echo "NOT CLEAN: debt left"; exit 1; }
-[ "$(c $HUB 'LTVLiquidation(address)(uint16)' $E_RAAPL)" = 6000 ] || { echo "NOT CLEAN: rAAPL LTV not restored"; exit 1; }
+[ "$(c $HUB 'LTVBorrow(address)(uint16)' $E_RAAPL)" = $LTV_BORROW ] && [ "$(c $HUB 'LTVLiquidation(address)(uint16)' $E_RAAPL)" = $LTV_LIQ ] || { echo "NOT CLEAN: rAAPL LTV not restored"; exit 1; }
 stage_assert "$STAGE" >/dev/null
-note E5 "end state" "clean: no debt, LTV 50/60, P1 not paused, stage $STAGE; dev wallet USDC $(bal $USDC $W) rAAPL $(bal $RAAPL $W)"
+note E5 "end state" "clean: no debt, LTV $LTV_BORROW/$LTV_LIQ, P1 not paused, stage $STAGE; dev wallet USDC $(bal $USDC $W) rAAPL $(bal $RAAPL $W)"
 echo; echo "checklist passed for stage $STAGE ($LOGS/results.tsv)"

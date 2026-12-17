@@ -13,3 +13,6 @@ broadcast/
 src/vendor/soljson-latest.js
 src/soljson-latest.js
 __pycache__/
+
+# Fork rehearsal manifests (script/arbitrum/deploy-c.sh)
+deployments/fork/

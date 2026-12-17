@@ -146,6 +146,7 @@
         "feeReceiver": null
       },
       "escrowCapTokens": 10,
+      "defaultBand": "C",
       "collateral": [
         {
           "symbol": "AAPLx",

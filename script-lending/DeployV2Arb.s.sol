@@ -7,6 +7,7 @@ import {FixedRateOracle} from "euler-price-oracle/adapter/fixed/FixedRateOracle.
 import {ArbAddresses} from "../script/arbitrum/ArbAddresses.sol";
 import {IGenericFactory, IKinkIRMFactory, IEVault, AmountCap} from "./EulerInterfaces.sol";
 import {IPoppieEulerOracle} from "../src/interfaces/IPoppieEulerOracle.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 import {HubGuard} from "../src/peripheral/capability/HubGuard.sol";
 import {EscrowGuard} from "../src/peripheral/capability/EscrowGuard.sol";
 
@@ -19,25 +20,12 @@ import {EscrowGuard} from "../src/peripheral/capability/EscrowGuard.sol";
 ///
 /// This script deploys the lending stack and the guards only. Collateral is listed per issuer afterwards
 /// (Reality only, POP-98: script-lending/ListRealityArb.s.sol, run by script/arbitrum/deploy-c.sh).
-/// Env: ORACLE, ADAPTER, FEE_RECEIVER (P1 origination-fee receiver)
+/// Every parameter comes from the manifest (irm, p1, p2, hubs[0]); script-lending/CheckConfig.s.sol diffs the result.
+/// Env: ORACLE, ADAPTER, MANIFEST (default deployments/arbitrum-c.json)
 contract DeployV2Arb is Script {
-    uint32 internal constant HUB_OPS = 20579; // DEPOSIT|MINT|SKIM|BORROW|FLASHLOAN|VAULT_STATUS_CHECK
+    using SafeCast for uint256;
 
-    // test parameters (placeholders; real values: POP-33 / POP-43)
-    uint256 internal constant MAX_FEE_BPS = 100;
-    uint16 internal constant FEE_BPS = 50;
-    uint128 internal constant LIMIT = 10e6; // 10 USDC of net new borrows per window
-    uint32 internal constant LIMIT_WINDOW = 1 hours;
-    uint256 internal constant MAX_PAUSE = 1 days;
-    uint256 internal constant MAX_WINDOW_LEN = 1 hours;
-    uint256 internal constant MAX_WINDOWS_PER_DAY = 3;
-
-    // Prime placeholder curve (same as DeployLendingArb)
-    uint256 internal constant IRM_BASE = 634195839675291730;
-    uint256 internal constant IRM_SLOPE1 = 738301127;
-    uint256 internal constant IRM_SLOPE2 = 33223550757;
-    uint32 internal constant IRM_KINK = 3435973836;
-
+    string internal j;
     address public oracle;
     address public adapter;
     address public usdcUsdOracle;
@@ -47,23 +35,21 @@ contract DeployV2Arb is Script {
     address public p1;
     address public p2;
     address internal w;
-    address internal feeReceiver;
 
     function run() external {
         require(block.chainid == ArbAddresses.CHAIN_ID, "not Arbitrum One");
+        j = vm.readFile(vm.envOr("MANIFEST", string("deployments/arbitrum-c.json")));
         oracle = vm.envAddress("ORACLE");
         adapter = vm.envAddress("ADAPTER");
-        feeReceiver = vm.envAddress("FEE_RECEIVER");
 
         vm.startBroadcast();
         (, w,) = vm.readCallers();
         require(IPoppieEulerOracle(oracle).admin() == w, "oracle admin must be the broadcaster");
         require(IPoppieEulerOracle(oracle).keeper() != w, "keeper must be its own key (nonce clashes)");
-        require(feeReceiver != w && feeReceiver != address(0), "fee receiver must differ from the borrower's receiver");
+        require(_addr0("hubs[0].p1.feeReceiver") != w, "fee receiver must differ from the borrower's receiver");
         _lending();
         _guards();
         vm.stopBroadcast();
-        check();
         _log();
     }
 
@@ -72,23 +58,36 @@ contract DeployV2Arb is Script {
         EulerRouter r = new EulerRouter(ArbAddresses.EVC, w);
         router = address(r);
         r.govSetConfig(ArbAddresses.USDC, ArbAddresses.USD, usdcUsdOracle);
-        irm = IKinkIRMFactory(ArbAddresses.KINK_IRM_FACTORY).deploy(IRM_BASE, IRM_SLOPE1, IRM_SLOPE2, IRM_KINK);
+        irm = IKinkIRMFactory(ArbAddresses.KINK_IRM_FACTORY).deploy(
+            _u("irm.baseRate"), _u("irm.slope1"), _u("irm.slope2"), _u("irm.kink").toUint32()
+        );
 
         IEVault h = IEVault(_proxy(ArbAddresses.USDC, router, ArbAddresses.USD));
         hub = address(h);
         h.setInterestRateModel(irm);
-        h.setMaxLiquidationDiscount(1500);
-        h.setLiquidationCoolOffTime(1);
-        h.setInterestFee(1000);
-        h.setFeeReceiver(w); // EVK interest-fee share; the P1 origination fee goes to `feeReceiver`
-        h.setCaps(AmountCap.encode(100, 9), AmountCap.encode(500, 8)); // 1,000 / 500 USDC
+        h.setMaxLiquidationDiscount(_u("hubs[0].maxLiqDiscountBps").toUint16());
+        h.setLiquidationCoolOffTime(_u("hubs[0].liqCoolOffSec").toUint16());
+        h.setInterestFee(_u("hubs[0].interestFeeBps").toUint16());
+        address fr = _addr0("hubs[0].feeReceiver"); // EVK interest-fee share; the P1 origination fee goes to hubs[0].p1.feeReceiver
+        h.setFeeReceiver(fr == address(0) ? w : fr);
+        h.setCaps(AmountCap.encodeAmount(_u("hubs[0].supplyCapUsdc") * 1e6), AmountCap.encodeAmount(_u("hubs[0].borrowCapUsdc") * 1e6));
     }
 
     function _guards() internal {
-        p1 = address(new HubGuard(ArbAddresses.EVC, ArbAddresses.EVAULT_FACTORY, ArbAddresses.CHAINALYSIS, MAX_FEE_BPS, MAX_PAUSE, w));
+        p1 = address(
+            new HubGuard(
+                ArbAddresses.EVC, ArbAddresses.EVAULT_FACTORY, ArbAddresses.CHAINALYSIS, _u("p1.maxFeeBps"), _u("p1.maxPauseSec"), w
+            )
+        );
         p2 = address(
             new EscrowGuard(
-                ArbAddresses.EVC, ArbAddresses.EVAULT_FACTORY, ArbAddresses.CHAINALYSIS, MAX_WINDOW_LEN, MAX_WINDOWS_PER_DAY, MAX_PAUSE, w
+                ArbAddresses.EVC,
+                ArbAddresses.EVAULT_FACTORY,
+                ArbAddresses.CHAINALYSIS,
+                _u("p2.maxWindowSec"),
+                _u("p2.maxWindowsPerDay"),
+                _u("p2.maxPauseSec"),
+                w
             )
         );
         HubGuard g1 = HubGuard(p1);
@@ -99,25 +98,30 @@ contract DeployV2Arb is Script {
         g2.grantRole(g2.SCHEDULER_ROLE(), w);
         g2.grantRole(g2.DENYLISTER_ROLE(), w);
         // configure first, then hook (setting the hook also enables every un-hooked operation)
-        g1.setHub(hub, LIMIT, LIMIT_WINDOW, FEE_BPS, feeReceiver, 0); // flash loans off
-        IEVault(hub).setHookConfig(p1, HUB_OPS);
+        g1.setHub(
+            hub,
+            _u("hubs[0].p1.limitUsdc6").toUint128(),
+            _u("hubs[0].p1.windowSec").toUint32(),
+            _u("hubs[0].p1.feeBps").toUint16(),
+            _addr0("hubs[0].p1.feeReceiver"),
+            _u("hubs[0].p1.flash").toUint8()
+        );
+        IEVault(hub).setHookConfig(p1, _u("hubs[0].hookOps").toUint32());
     }
 
     function _proxy(address asset, address o, address unit) internal returns (address) {
         return IGenericFactory(ArbAddresses.EVAULT_FACTORY).createProxy(address(0), true, abi.encodePacked(asset, o, unit));
     }
 
-    function check() public view {
-        IPoppieEulerOracle o = IPoppieEulerOracle(oracle);
-        EulerRouter r = EulerRouter(router);
-        IEVault h = IEVault(hub);
-        require(o.admin() == w && r.governor() == w, "admin roles");
-        require(h.governorAdmin() == w && h.oracle() == router && h.asset() == ArbAddresses.USDC, "hub wiring");
-        (address ht, uint32 hops) = h.hookConfig();
-        require(ht == p1 && hops == HUB_OPS, "hub hook");
-        (bool configured,,,,,,,,) = HubGuard(p1).cfg(hub);
-        require(configured, "P1 hub not configured");
-        require(r.getQuote(1e6, ArbAddresses.USDC, ArbAddresses.USD) == 1e18, "USDC route");
+    function _u(string memory key) internal view returns (uint256) {
+        return vm.parseJsonUint(j, string.concat(".", key));
+    }
+
+    /// @dev A null (or missing) address is the zero address.
+    function _addr0(string memory key) internal view returns (address) {
+        string memory k = string.concat(".", key);
+        if (!vm.keyExistsJson(j, k) || keccak256(bytes(vm.parseJsonString(j, k))) == keccak256("null")) return address(0);
+        return vm.parseJsonAddress(j, k);
     }
 
     function _log() internal view {

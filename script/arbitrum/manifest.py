@@ -29,7 +29,7 @@ BAND = {"borrowLtv": int, "liqLtv": int, "breakerBps": int, "cumCapBps": int}
 HUB = {"id": str, "issuer": str, "address": "a", "hookOps": int, "escrowHook": {"target": "a?", "ops": int},
        "supplyCapUsdc": int, "borrowCapUsdc": int, "interestFeeBps": int, "maxLiqDiscountBps": int, "liqCoolOffSec": int,
        "feeReceiver": "a?", "p1": {"feeBps": int, "limitUsdc6": int, "windowSec": int, "flash": int, "feeReceiver": "a?"},
-       "escrowCapTokens": int, "collateral": list}
+       "escrowCapTokens": int, "defaultBand": str, "collateral": list}
 STAGE = {"hubHookOps": int, "p1FeeBps": int, "escrowHook": {"target": "a?", "ops": int}, "originationFeeReceiver": "a?"}
 COLL = {"symbol": str, "ticker": str, "issuer": str, "asset": "a", "token": "a", "escrow": "a", "band": str}
 
@@ -68,6 +68,8 @@ def validate(f):
     symbols = set()
     for i, h in enumerate(m.get("hubs", [])):
         check(h, HUB, f"hubs.{i}", errs)
+        if h.get("defaultBand") not in m.get("bands", {}):
+            errs.append(f"hubs.{i}.defaultBand {h.get('defaultBand')!r} not in bands")
         for j, c in enumerate(h.get("collateral", [])):
             p = f"hubs.{i}.collateral.{j}"
             check(c, COLL, p, errs)

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
+// Legacy (instance A, retired); not manifest-driven.
+
 import {Script, console} from "forge-std/Script.sol";
 import {IPoppieEulerOracle} from "../../src/interfaces/IPoppieEulerOracle.sol";
 import {PoppieEulerAdapter} from "../../src/PoppieEulerAdapter.sol";
