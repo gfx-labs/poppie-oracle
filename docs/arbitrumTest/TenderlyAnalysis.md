@@ -54,6 +54,22 @@ The seller started with exactly *quote − seized*, so the sale needed the seize
 
 What it proves: nothing in EVK, P1, the escrow or Reality's RFQ stops a liquidator from liquidating and selling into the RFQ in one transaction, given a quote for its own address. **What it does not prove:** that a third party can get such a quote at size. The quote API is off-chain and may be geo-blocked; the three arbitrage operators evidently get quotes for small sizes.
 
+**5. A third party liquidated on C with no capital (live, 2026-12-11).** Tx `0x135efb0f…714d` (`Instances.md`), from contract `0x139A…E45A` (unverified, EOA `0xEFd5…7340`; it also trades Euler, Pendle, Cozy and WePiggy positions). In one transaction it took the debt (0.500001 USDC), redeemed the seized escrow shares to rAAPL, sold them in the v3 rAAPL/USDC pool (0.590230 USDC) and repaid. No flash loan and no USDC of its own: EVC defers the account check to the end of the batch, so the sale pays the repayment. It acted within seconds of the position becoming liquidatable, at a $0.09 profit.
+
+**6. The RFQ is reachable at size through CoW, with no onboarding (2026-12-17 22:15 UTC, after-hours session).** CoW quote API (`api.cow.fi/arbitrum_one/api/v1/quote`, sell rToken for USDC, any `from`; quotes only, nothing executed). Loss is against C's oracle price (`docs/issuerResearch/data/reality/cow-quotes-2026-12-17.json`; limits `rfq-limits-2026-12-17.csv`):
+
+| Name | RFQ per trade | 98% of the limit | Above the limit |
+| --- | --- | --- | --- |
+| rAAPL | $96k | 0.42% | falls to the pool (−48%) |
+| rNVDA | $96k | 0.44% | no fill (−93%) |
+| rTSLA | $96k | 0.26% | no fill (−93%) |
+| rHOOD | $48k | 1.06% | falls to the pool (−37%) |
+| rMSTR | $48k | 0.56% | no fill (−87%) |
+| rCOST | $12k | 0.32% | no fill (−59%) |
+| rEBAY | $12k | 1.01% | no route |
+
+Up to the per-trade limit, a CoW order fills at about 1% or less off the oracle; one order past it does not. This is a two-step exit (seize, then sell in a CoW batch), so the liquidator repays the debt first from its own USDC. Not tested: an executed fill at size, repeated orders in a row, the overnight and weekend sessions.
+
 ## POP-43: exit depth
 
 Pool sells simulated at block ~532.21M (`exit-depth-2026-12-11.csv`). Loss is against C's oracle price:

@@ -1,0 +1,366 @@
+[
+ {
+  "sym": "rAAPL",
+  "usd": 1000,
+  "out": 999.509762,
+  "loss": 0.0004902380000000317,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rAAPL",
+  "usd": 12000,
+  "out": 11994.569731,
+  "loss": 0.0004525224166667119,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rAAPL",
+  "usd": 24000,
+  "out": 23989.180607,
+  "loss": 0.00045080804166675037,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rAAPL",
+  "usd": 48000,
+  "out": 47978.40205,
+  "loss": 0.00044995729166674714,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rAAPL",
+  "usd": 96000,
+  "out": 50350.704642,
+  "loss": 0.47551349331250004,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rNVDA",
+  "usd": 1000,
+  "out": 999.960725,
+  "loss": 3.927500000000528e-05,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rNVDA",
+  "usd": 12000,
+  "out": 11999.98067,
+  "loss": 1.6108333332764957e-06,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rNVDA",
+  "usd": 24000,
+  "out": 24001.767063,
+  "loss": -7.362762499996123e-05,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rNVDA",
+  "usd": 48000,
+  "out": 47954.167065,
+  "loss": 0.0009548528124999622,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rNVDA",
+  "usd": 96000,
+  "out": 6688.240244,
+  "loss": 0.9303308307916667,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rTSLA",
+  "usd": 1000,
+  "out": 998.572124,
+  "loss": 0.001427875999999939,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rTSLA",
+  "usd": 12000,
+  "out": 11982.997654,
+  "loss": 0.0014168621666665882,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rTSLA",
+  "usd": 24000,
+  "out": 23966.036413,
+  "loss": 0.0014151494583333202,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rTSLA",
+  "usd": 48000,
+  "out": 47932.113656,
+  "loss": 0.0014142988333333273,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rTSLA",
+  "usd": 96000,
+  "out": 6680.780628,
+  "loss": 0.930408535125,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rHOOD",
+  "usd": 1000,
+  "out": 995.545216,
+  "loss": 0.004454783999999989,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rHOOD",
+  "usd": 12000,
+  "out": 11940.290191,
+  "loss": 0.004975817416666639,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rHOOD",
+  "usd": 24000,
+  "out": 23847.100038,
+  "loss": 0.006370831749999972,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rHOOD",
+  "usd": 48000,
+  "out": 30386.920275,
+  "loss": 0.3669391609375,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rHOOD",
+  "usd": 96000,
+  "out": 45441.485586,
+  "loss": 0.5266511918125,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rMSTR",
+  "usd": 1000,
+  "out": 996.9641,
+  "loss": 0.0030358999999999803,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rMSTR",
+  "usd": 12000,
+  "out": 11959.896618,
+  "loss": 0.003341948499999914,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rMSTR",
+  "usd": 24000,
+  "out": 23911.585996,
+  "loss": 0.003683916833333245,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rMSTR",
+  "usd": 48000,
+  "out": 6455.249468,
+  "loss": 0.8655156360833334,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rMSTR",
+  "usd": 96000,
+  "out": 6559.042049,
+  "loss": 0.9316766453229166,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rCOST",
+  "usd": 1000,
+  "out": 996.274381,
+  "loss": 0.0037256190000000133,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rCOST",
+  "usd": 12000,
+  "out": 4949.488851,
+  "loss": 0.58754259575,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rCOST",
+  "usd": 24000,
+  "out": 5931.674703,
+  "loss": 0.752846887375,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rCOST",
+  "usd": 48000,
+  "out": 6314.227748,
+  "loss": 0.8684535885833333,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rCOST",
+  "usd": 96000,
+  "out": 6464.726145,
+  "loss": 0.93265910265625,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rEBAY",
+  "usd": 1000,
+  "out": 994.146214,
+  "loss": 0.005853785999999972,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rEBAY",
+  "usd": 12000,
+  "out": 11874.891438,
+  "loss": 0.010425713499999989,
+  "verified": false,
+  "err": null
+ },
+ {
+  "sym": "rEBAY",
+  "usd": 24000,
+  "out": null,
+  "loss": null,
+  "verified": null,
+  "err": "{\"errorType\":\"NoLiquidity\",\"description\":\"no route found\"}"
+ },
+ {
+  "sym": "rEBAY",
+  "usd": 48000,
+  "out": null,
+  "loss": null,
+  "verified": null,
+  "err": "{\"errorType\":\"NoLiquidity\",\"description\":\"no route found\"}"
+ },
+ {
+  "sym": "rEBAY",
+  "usd": 96000,
+  "out": null,
+  "loss": null,
+  "verified": null,
+  "err": "{\"errorType\":\"NoLiquidity\",\"description\":\"no route found\"}"
+ },
+ {
+  "sym": "rAAPL",
+  "usd": 86400.0,
+  "out": 86056.19826,
+  "loss": 0.003979186805555535
+ },
+ {
+  "sym": "rAAPL",
+  "usd": 94080.0,
+  "out": 93685.603272,
+  "loss": 0.004192142091836826
+ },
+ {
+  "sym": "rNVDA",
+  "usd": 86400.0,
+  "out": 86114.254111,
+  "loss": 0.0033072440856480867
+ },
+ {
+  "sym": "rNVDA",
+  "usd": 94080.0,
+  "out": 93665.1008,
+  "loss": 0.004410068027210889
+ },
+ {
+  "sym": "rTSLA",
+  "usd": 86400.0,
+  "out": 86174.160774,
+  "loss": 0.002613879930555507
+ },
+ {
+  "sym": "rTSLA",
+  "usd": 94080.0,
+  "out": 93831.581058,
+  "loss": 0.00264050746173472
+ },
+ {
+  "sym": "rHOOD",
+  "usd": 43200.0,
+  "out": 42743.797305,
+  "loss": 0.010560247569444403
+ },
+ {
+  "sym": "rHOOD",
+  "usd": 47040.0,
+  "out": 46543.249587,
+  "loss": 0.010560170344387831
+ },
+ {
+  "sym": "rMSTR",
+  "usd": 43200.0,
+  "out": 42988.923885,
+  "loss": 0.004886021180555589
+ },
+ {
+  "sym": "rMSTR",
+  "usd": 47040.0,
+  "out": 46777.832003,
+  "loss": 0.005573299255952291
+ },
+ {
+  "sym": "rCOST",
+  "usd": 10800.0,
+  "out": 10764.587339,
+  "loss": 0.003278950092592603
+ },
+ {
+  "sym": "rCOST",
+  "usd": 11760.0,
+  "out": 11722.818283,
+  "loss": 0.003161710629251635
+ },
+ {
+  "sym": "rEBAY",
+  "usd": 10800.0,
+  "out": 10699.303608,
+  "loss": 0.009323740000000025
+ },
+ {
+  "sym": "rEBAY",
+  "usd": 11760.0,
+  "out": 11640.9287,
+  "loss": 0.010125110544217608
+ }
+]
