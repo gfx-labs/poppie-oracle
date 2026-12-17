@@ -12,7 +12,7 @@
 #   2. preflight: the dev wallet governs the hub and every escrow; P1 is configured and not paused
 #   3. configure first: P1.setHub with the stage's fee; for S0, P2.setEscrow/setSkimDisabled where missing
 #   4. then hook: one atomic EVC batch of setHookConfig on every escrow not yet at the target (~2.7M gas for 89)
-#   5. read back and assert; record the stage (live: deployments/arbitrum.json C-v2.stage; fork: $LOGS/instance-c.json)
+#   5. read back and assert; record the stage in the manifest (live: deployments/arbitrum-c.json; fork: $LOGS/instance-c.json)
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 STAGE=${1:?usage: c-stage.sh S0|S1 [--check-only]}; CHECK_ONLY=${2:-}
@@ -55,9 +55,9 @@ if [ "$STAGE" = S0 ]; then # P2 must hold each escrow's group and skim flag befo
   eval "$(python3 - <<'EOF'
 import json, os
 f = os.environ.get("C_JSON")
-i = json.load(open(f)) if f else json.load(open("deployments/arbitrum.json"))["instances"]["C-v2"]
-g = {"reality": "0x0000000000000000000000000000000000000002", "backed": "0x0000000000000000000000000000000000000001"}
-print("ESC_GROUPS='" + " ".join(f"{x['escrow']}:{g[x['issuer']]}" for x in i["collateral"]) + "'")
+m = json.load(open(f or "deployments/arbitrum-c.json"))
+g = {"reality": m["p2"]["groups"]["reality"], "backed": m["p2"]["groups"]["backed (retired)"]}
+print("ESC_GROUPS='" + " ".join(f"{x['escrow']}:{g[x['issuer']]}" for x in m["hubs"][0]["collateral"]) + "'")
 EOF
 )"
   for eg in $ESC_GROUPS; do
@@ -101,23 +101,18 @@ design = {
     "S1": "v2, Reality only (POP-98), stage S1 = launch configuration (D19 amended 2026-12-10): audited oracle + adapter, stock Euler, P1 HubGuard on the hub (fee 0), stock (address(0), OP_SKIM) on every escrow; P2 detached; no P3-P5",
 }[stage]
 rec = dict(id=stage, at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), block=int(block), **desc)
-def apply(inst):
-    inst["stage"] = rec
-    inst["design"] = design
-    p1 = inst.setdefault("params", {}).setdefault("P1", {})
-    p1["feeBps"] = 50 if stage == "S0" else 0
-    inst["params"].setdefault("P2", {})["installed"] = stage == "S0"
-    inst.setdefault("roles", {})["originationFeeReceiver"] = "okuAgent" if stage == "S0" else "none (fee 0)"
-    return inst
-if mode == "live":
-    d = json.load(open("deployments/arbitrum.json"))
-    apply(d["instances"]["C-v2"])
-    json.dump(d, open("deployments/arbitrum.json", "w"), indent=2)
-    print("  recorded stage", stage, "in deployments/arbitrum.json C-v2")
-else:
-    src = os.environ.get("C_JSON")
-    inst = json.load(open(src)) if src else json.load(open("deployments/arbitrum.json"))["instances"]["C-v2"]
-    out = os.path.join(logs, "instance-c.json")
-    json.dump(apply(inst), open(out, "w"), indent=2)
-    print("  recorded stage", stage, "in", out, "(fork)")
+def apply(m):
+    st, h = m["stages"][stage], m["hubs"][0]
+    m["stage"] = rec
+    m["deployment"]["design"] = design
+    h["hookOps"], h["escrowHook"] = st["hubHookOps"], dict(st["escrowHook"])
+    h["p1"]["feeBps"] = st["p1FeeBps"]
+    h["p1"]["feeReceiver"] = m["roles"]["originationFeeReceiver"] = st["originationFeeReceiver"]
+    m["p2"]["installed"] = stage == "S0"
+    return m
+manifest = "deployments/arbitrum-c.json"
+out = manifest if mode == "live" else os.path.join(logs, "instance-c.json")
+src = manifest if mode == "live" else os.environ.get("C_JSON") or manifest
+open(out, "w").write(json.dumps(apply(json.load(open(src))), indent=2) + "\n")
+print("  recorded stage", stage, "in", out)
 EOF

@@ -11,7 +11,8 @@
 #   PRICES_FILE  {"<ticker>": "<price18>"} (default: read live now by script/arbitrum/seed-prices.py)
 #   MAX_PRICE_AGE (default 86400: test-only, so the UI works outside market hours)
 #   VERIFY       MODE=live: verify on Arbiscan afterwards (default 1; script/arbitrum/verify.sh)
-# Output: $LOGS/instance-c.json; MODE=live also writes it into deployments/arbitrum.json as "C-v2".
+# Output: $LOGS/instance-c.json (a manifest: the committed deployments/arbitrum-c.json with the new addresses filled in);
+#         MODE=live also writes it to deployments/arbitrum-c.json.
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 MODE=${MODE:-fork} LOGS=${LOGS:-/tmp/opencode/deploy-c-$MODE}

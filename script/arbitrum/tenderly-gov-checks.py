@@ -39,10 +39,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="docs/arbitrumTest/data/tenderly/gov-checks.json")
     a = ap.parse_args()
-    d = json.load(open("deployments/arbitrum.json"))
-    c, W = d["instances"]["C-v2"], d["accounts"]["devWallet"]
-    HUB = c["hub"]
-    ESC = next(x for x in c["collateral"] if x["symbol"] == "rAAPL")["escrow"]
+    m = json.load(open("deployments/arbitrum-c.json"))
+    W, hub = m["accounts"]["devWallet"], m["hubs"][0]
+    HUB = hub["address"]
+    ESC = next(x for x in hub["collateral"] if x["symbol"] == "rAAPL")["escrow"]
     tl = f"(86400,[{P}],[{P}],[{P}])"
     deploy = cd("deploy((uint256,address[],address[],address[]),(uint256,address[],address[],address[]),address[])",
                 tl, tl, f"[{G}]")

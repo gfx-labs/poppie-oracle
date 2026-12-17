@@ -12,8 +12,8 @@
 #    script-lending/ListRealityArb.s.sol: new names get oracle config, adapter base, route, escrow (skim blocked
 #    the same way as the rest: P2 in stage S0, the stock hook config in S1), hub LTV; names with a price are seeded and their escrow opened; the rest stay unseeded
 #    with a closed escrow until a feed is readable (POP-84).
-# Env: PRICES_FILE {"<ticker>": "<price18>"} (default: read live now), C_JSON (fork: instance JSON).
-# Output: $LOGS/instance-c.json; MODE=live also writes deployments/arbitrum.json "C-v2".
+# Env: PRICES_FILE {"<ticker>": "<price18>"} (default: read live now), C_JSON (fork: instance manifest).
+# Output: $LOGS/instance-c.json; MODE=live also writes deployments/arbitrum-c.json.
 # Gas: about 9 transactions per new name (~600 for 68 names); check the dev wallet's ETH first.
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"

@@ -145,10 +145,10 @@ def main():
     assert t["to"].lower() == ROUTER, "this replay expects an EOA calling the RFQ router directly"
     rtok = "0x" + data[2 + 8 + 64 * 3 + 24: 2 + 8 + 64 * 4]  # word 3 of the router call: the rToken sold
     q_amt = int(data[2 + 8 + 64 * 6: 2 + 8 + 64 * 7], 16)  # word 6: amount in
-    c = json.load(open("deployments/arbitrum.json"))["instances"]["C-v2"]
-    col = next(x for x in c["collateral"] if x["token"].lower() == rtok.lower())
-    HUB, ORACLE, ESC = c["hub"], c["oracle"], col["escrow"]
-    acc = json.load(open("deployments/arbitrum.json"))["accounts"]
+    m = json.load(open("deployments/arbitrum-c.json"))
+    col = next(x for x in m["hubs"][0]["collateral"] if x["token"].lower() == rtok.lower())
+    HUB, ORACLE, ESC = m["hubs"][0]["address"], m["oracle"]["address"], col["escrow"]
+    acc = m["accounts"]
     W, S1, AGENT = acc["devWallet"], acc["devSub1"], acc["okuAgent"]
     fork_block = sell_block - 60
     print(f"sell {a.sell[:10]} block {sell_block} ts {ts_sell}: {col['symbol']} {q_amt / 1e18} by {L}; fork at {fork_block}")

@@ -1,11 +1,24 @@
 {
-  "_comment": "Arbitrum One (42161) TEST instances. Test only: one EOA holds every role. Human-readable view: docs/arbitrumTest/Instances.md",
+  "_comment": "Expected state of Arbitrum One test instance C (intent). Scripts write only addresses, blocks, commits and the collateral seeded/retired flags (c-stage.sh also records a stage switch); people edit the rest. CheckConfig diffs it against the chain.",
+  "schema": 1,
+  "name": "arbitrum-c",
   "chainId": 42161,
+  "assets": "arbitrum-reality-assets.json",
+  "deployment": {
+    "design": "v2, Reality only (POP-98), stage S1 = launch configuration (D19 amended 2026-12-10): audited oracle + adapter, stock Euler, P1 HubGuard on the hub (fee 0), stock (address(0), OP_SKIM) on every escrow; P2 detached; no P3-P5",
+    "deployedAt": "2026-12-03",
+    "deployBlock": 529909654,
+    "commit": "e31643a",
+    "mode": "live",
+    "status": "active"
+  },
   "accounts": {
     "devWallet": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
     "devSub1": "0x3CB68A6762041aa05E762814a8791ca9D98e79A1",
     "devSub2": "0x3Cb68A6762041aa05e762814A8791ca9d98e79a2",
-    "okuAgent": "0x644950c41beb265ecbb3c093f83f7f5303e6f500"
+    "okuAgent": "0x644950c41beb265ecbb3c093f83f7f5303e6f500",
+    "devSub3": "0x3cB68A6762041Aa05E762814a8791CA9d98E79a3",
+    "ronin": "0x098B716B8Aaf21512996dC57EB0615e2383E2f96"
   },
   "external": {
     "evc": "0x6302ef0F34100CDDFb5489fbcB6eE1AA95CD1066",
@@ -18,301 +31,121 @@
     "aaplxToken": "0x9d275685dC284C8eB1C79f6ABA7a63Dc75ec890a",
     "aaplxWrapperV2": "0x943BF64D566c32A2Bcd41AC92FB63C111cC9De8f",
     "rAAPL": "0xaBa5e0C80e9f58E391214689fB342049C0d31892",
-    "rAAPLUsdcUniV3Pool": "0x70A690E54860cA1140cdCe260a1EBa0277cdB806"
+    "rAAPLUsdcUniV3Pool": "0x70A690E54860cA1140cdCe260a1EBa0277cdB806",
+    "usd": "0x0000000000000000000000000000000000000348",
+    "backedEoa": "0x5F7A4c11bde4f218f0025Ef444c369d838ffa2aD"
   },
-  "instances": {
-    "A-zeroContract": {
-      "design": "zero-contract: audited oracle + adapter, stock Euler, EOA in every role",
-      "deployedAt": "2026-11-25",
-      "commit": "656bbda",
-      "status": "retired 2026-12-03 (POP-102): funds recovered to the dev wallet, caps 0, oracle assets paused",
-      "roles": {
-        "oracleAdmin": "devWallet",
-        "oracleKeeper": "devWallet",
-        "adapterAdmin": "devWallet",
-        "routerGovernor": "devWallet",
-        "vaultGovernor": "devWallet",
-        "interestFeeReceiver": "devWallet"
-      },
-      "oracle": "0x4651d9C39786fd9e1e0801B5B4a7F4713B410177",
-      "adapter": "0xE2cCa96ccF150Edd6c64e6963913fBa8804FFbAb",
-      "usdcUsdOracle": "0x304f2DBbdf3c1f85813a376aB1CD131Dc362Fa3A",
-      "router": "0x7d48bbcAf0bD29d67D2864458368Ec02B4B636a7",
-      "irm": "0x0C7b013cA1d546FCfad91ef984C68aF67740565e",
-      "hub": "0xC008349b206f5457F8Ed9d0FAFAdF2A1A48e31fe",
-      "escrows": {
-        "aaplxWrapperV2": "0x3b305f7fE4234f3B787a7c725F13FCB0D4806b4F",
-        "rAAPL": "0x20f2e3AbB5FDdc26B15D4EcED00D7182E2626d1b"
-      },
-      "docs": [
-        "docs/arbitrumTest/FirstBorrow.md",
-        "docs/arbitrumTest/RealityBorrow.md"
-      ]
+  "roles": {
+    "oracleAdmin": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+    "oracleKeeper": "0xf9E5aD9959547864bD490b849D5c312C243F3064",
+    "adapterAdmin": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+    "routerGovernor": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+    "vaultGovernor": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+    "interestFeeReceiver": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+    "originationFeeReceiver": null,
+    "P1": {
+      "DEFAULT_ADMIN_ROLE": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+      "GUARDIAN_ROLE": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+      "DENYLISTER_ROLE": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0"
     },
-    "B-peripheral": {
-      "design": "peripheral: audited oracle + adapter, stock Euler, P1-P5 in the role slots; EOA behind every P-contract role",
-      "deployedAt": "2026-11-26",
-      "commit": "b86cbf3",
-      "status": "retired 2026-12-03 (POP-102): caps 0, oracle assets paused via P3; was already empty",
-      "roles": {
-        "oracleAdmin": "P3",
-        "oracleKeeper": "P4",
-        "routerGovernor": "P5",
-        "hubHook": "P1",
-        "escrowHook": "P2",
-        "adapterAdmin": "devWallet",
-        "vaultGovernor": "devWallet",
-        "interestFeeReceiver": "devWallet",
-        "originationFeeReceiver": "okuAgent",
-        "P1": {
-          "owner": "devWallet",
-          "guardian": "devWallet",
-          "denylister": "devWallet"
-        },
-        "P2": {
-          "owner": "devWallet",
-          "guardian": "devWallet",
-          "scheduler": "devWallet",
-          "denylister": "devWallet",
-          "group": "0x0000000000000000000000000000000000000001"
-        },
-        "P3": {
-          "safe": "devWallet",
-          "secondSafe": "devWallet",
-          "guardian": "devWallet",
-          "backupKeeper": "devWallet"
-        },
-        "P4": {
-          "admin": "devWallet",
-          "guardian": "devWallet",
-          "keepers": [
-            "devWallet"
-          ]
-        },
-        "P5": {
-          "opsSafe": "devWallet",
-          "timelock": "devWallet"
-        }
-      },
-      "params": {
-        "P1": {
-          "maxFeeBps": 100,
-          "feeBps": 50,
-          "limitUsdc6": 3000000,
-          "limitWindowSec": 3600,
-          "flash": "off",
-          "maxPauseSec": 86400,
-          "hookOps": 20579
-        },
-        "P2": {
-          "maxWindowSec": 3600,
-          "maxWindowsPerDay": 3,
-          "maxPauseSec": 86400,
-          "hookOps": 63
-        },
-        "P3": {
-          "bandBps": 500,
-          "delaySec": 600,
-          "longDelaySec": 1800
-        },
-        "P4": {
-          "pausesPerWindow": 1,
-          "windowSec": 3600
-        },
-        "oracle": {
-          "maxPriceAge": 3600,
-          "anchorWindow": 86400,
-          "breakerBps": 2000,
-          "cumCapBps": 3000
-        },
-        "hub": {
-          "supplyCapUsdc": 100,
-          "borrowCapUsdc": 50,
-          "borrowLtv": 5000,
-          "liqLtv": 6000,
-          "maxLiqDiscountBps": 1500,
-          "interestFeeBps": 1000
-        }
-      },
-      "oracle": "0xEb08689A09A85874bE9705868245e01f8f9e6bd2",
-      "adapter": "0x7af35968F2aD50C71A606D73EB4e58BA5FdD13e3",
-      "usdcUsdOracle": "0x79455eE083D1dA7E9CDce6ED2A14bdC54cE2808d",
-      "router": "0x1C63A6263c2715284A99FC29149B30cAC62d3729",
-      "irm": "0xbD9E1Ab2d2a2892af581432Cb6A94E858463d810",
-      "hub": "0x65A66AF68B5A6baCd6Ae5Ae0691E921cA0098490",
-      "escrows": {
-        "aaplxWrapperV2": "0xb52Bd82A59A3F0E38Aff00625f871fc74a85FD93",
-        "rAAPL": "0xdB3e2EA01381A2f4cDfc37eE14D94Bfe04B02639"
-      },
-      "P1_HubGuard": "0x5D748E2572bC1a9521761819E38100Aff26936c8",
-      "P2_EscrowGuard": "0x94eE3c3C8508a0E3C5CbD3fd220A1A0eE45D2769",
-      "P3_OracleAdminGuard": "0x7759B9f207Caaf8a2549017d7AE7646cD99b398a",
-      "P4_KeeperForwarder": "0xF145f3bDa778B0D71a56b664Cd7f402a1f575865",
-      "P5_RouterGovernor": "0xa640f25957AAdab2C5F3Cf5F98c5bc76e16dAD16",
-      "docs": [
-        "docs/arbitrumTest/PeripheralDemo.md"
-      ]
+    "P2": {
+      "DEFAULT_ADMIN_ROLE": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+      "GUARDIAN_ROLE": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+      "SCHEDULER_ROLE": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+      "DENYLISTER_ROLE": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0"
+    }
+  },
+  "oracle": {
+    "address": "0x9F9C71aDf39Fa22d588011e8f664A6Cefb7Cd3A2",
+    "adapter": "0x4898cBF068FaFaD51aE192A398f7E152F7DabeD8",
+    "maxPriceAge": 86400,
+    "anchorWindow": 86400
+  },
+  "router": "0xEb06159cd9bf2A867a2E5a121a2728a50E012617",
+  "usdcUsdOracle": "0xCDbe03E7A1B112dBE64f329B247Af5CE2101a4Df",
+  "irm": {
+    "address": "0x7fc2C5b32b28e458C43e23AfBD02674fCD98BBdb",
+    "baseRate": 634195839675291730,
+    "slope1": 738301127,
+    "slope2": 33223550757,
+    "kink": 3435973836
+  },
+  "p1": {
+    "address": "0x24D6feb47CDb9b4f177c0C3c351941dC2c0Bcd11",
+    "maxFeeBps": 100,
+    "maxPauseSec": 86400,
+    "sanctions": "0x40C57923924B5c5c5455c48D93317139ADDaC8fb"
+  },
+  "p2": {
+    "address": "0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b",
+    "maxWindowSec": 3600,
+    "maxWindowsPerDay": 3,
+    "maxPauseSec": 86400,
+    "groups": {
+      "reality": "0x0000000000000000000000000000000000000002",
+      "backed (retired)": "0x0000000000000000000000000000000000000001"
     },
-    "C-v2": {
-      "design": "v2, Reality only (POP-98), stage S1 = launch configuration (D19 amended 2026-12-10): audited oracle + adapter, stock Euler, P1 HubGuard on the hub (fee 0), stock (address(0), OP_SKIM) on every escrow; P2 detached; no P3-P5",
-      "deployedAt": "2026-12-03",
-      "deployBlock": 529909654,
-      "commit": "e31643a",
-      "mode": "live",
-      "status": "active",
-      "roles": {
-        "oracleAdmin": "devWallet",
-        "oracleKeeper": "0xf9E5aD9959547864bD490b849D5c312C243F3064",
-        "adapterAdmin": "devWallet",
-        "routerGovernor": "devWallet",
-        "vaultGovernor": "devWallet",
-        "interestFeeReceiver": "devWallet",
-        "originationFeeReceiver": "none (fee 0)",
-        "P1": {
-          "DEFAULT_ADMIN_ROLE": "devWallet",
-          "GUARDIAN_ROLE": "devWallet",
-          "DENYLISTER_ROLE": "devWallet"
-        },
-        "P2": {
-          "DEFAULT_ADMIN_ROLE": "devWallet",
-          "GUARDIAN_ROLE": "devWallet",
-          "SCHEDULER_ROLE": "devWallet",
-          "DENYLISTER_ROLE": "devWallet",
-          "groups": {
-            "reality": "0x0000000000000000000000000000000000000002",
-            "backed (retired)": "0x0000000000000000000000000000000000000001"
-          }
-        }
+    "installed": false
+  },
+  "bands": {
+    "C": {
+      "borrowLtv": 5000,
+      "liqLtv": 6000,
+      "breakerBps": 2000,
+      "cumCapBps": 3000
+    }
+  },
+  "stages": {
+    "S0": {
+      "hubHookOps": 20579,
+      "p1FeeBps": 50,
+      "escrowHook": {
+        "target": "0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b",
+        "ops": 63
       },
-      "params": {
-        "P1": {
-          "maxFeeBps": 100,
-          "feeBps": 0,
-          "limitUsdc6": 10000000,
-          "limitWindowSec": 3600,
-          "flash": "off",
-          "maxPauseSec": 86400,
-          "hookOps": 20579
-        },
-        "P2": {
-          "maxWindowSec": 3600,
-          "maxWindowsPerDay": 3,
-          "maxPauseSec": 86400,
-          "hookOps": 63,
-          "skimDisabled": "all escrows",
-          "installed": false
-        },
-        "oracle": {
-          "maxPriceAge": 86400,
-          "anchorWindow": 86400,
-          "breakerBps": 2000,
-          "cumCapBps": 3000
-        },
-        "hub": {
-          "supplyCapUsdc": 1000,
-          "borrowCapUsdc": 500,
-          "borrowLtv": 5000,
-          "liqLtv": 6000,
-          "maxLiqDiscountBps": 1500,
-          "interestFeeBps": 1000
-        },
-        "escrow": {
-          "supplyCapTokens": "10 when seeded; 0 until seeded"
-        }
+      "originationFeeReceiver": "0x644950c41beB265Ecbb3c093f83F7F5303E6f500"
+    },
+    "S1": {
+      "hubHookOps": 20579,
+      "p1FeeBps": 0,
+      "escrowHook": {
+        "target": null,
+        "ops": 32
       },
-      "oracle": "0x9F9C71aDf39Fa22d588011e8f664A6Cefb7Cd3A2",
-      "adapter": "0x4898cBF068FaFaD51aE192A398f7E152F7DabeD8",
-      "escrows": {
-        "AAPLx": "0x234aE414Aeb2c926B758742BAe71D03f04dF0F4D",
-        "NVDAx": "0x3f85Bb7b3eAb9a454B55331b2C1ef4F6C022cb08",
-        "SPYx": "0x82E79710eAdbe6E8fa9780083968a17503Ea7d97",
-        "QQQx": "0x4F38bD982a0dCB9bD3F215909495B802Bbd48e0E",
-        "TSLAx": "0xd90e37FE54581DD1e2D9c2F4A26ae9285A00238f",
-        "rUSO": "0x9218c8F3913d0F172b65049FB5bf715F45ffD7d3",
-        "rAAPL": "0x6D6Eca68b2FaAa5E94138743fA6A64C8BAF38744",
-        "rABBV": "0x081bbb3F8AA02016b10B172eF79FB9950bc74276",
-        "rADBE": "0x1Ee5C6862B5DD33d274704D368dc9CA649429093",
-        "rAIQ": "0x2E14af7d4A373FF49A88cb92784B27f6DF01c711",
-        "rAMC": "0x49fc2987FEb0f0A68fF051e5FF9FF4d8a2e8186c",
-        "rAMD": "0x5BA46EB83D64401F1FaceBa583b23083C24Dbcae",
-        "rAMZN": "0xD1700706ACf5934c6b30BbFbb3b932e702B8dD16",
-        "rANT": "0x1D32Fc2cf9493AB65c2E6D45eadc422358a790Fc",
-        "rARM": "0xEe5531bC3D63F08F36F42957a0c1bcA076F3465d",
-        "rASML": "0x3453b803fa8D4943b393780135E7aB28a646961c",
-        "rAVGO": "0x53Bb224538cAfA2Ef5dfFdce12aDb2458cC1B217",
-        "rBABA": "0x9ED170C9bC8A2f9E44dE0ea66F7fF40a4271a067",
-        "rBIL": "0xCB09fA9dDb0a87cAE002C5F132B2e7FCa48662e6",
-        "rBLSH": "0x0a78F1a5e8364026F73D2958C1668435e43829D3",
-        "rBMNR": "0x031eC7Aa2e00594E3010F901773b15c4E3A992E0",
-        "rBX": "0xF96087Fd333c4Cb7F96f6685587ab370bdAbA252",
-        "rCBRS": "0xEDe8e514BdF1155CEbB37588Ea92842Fb79e9BF5",
-        "rCLSK": "0x7eD35393E7da7897f1894b6CaBAB1bdbD1b70Bac",
-        "rCOIN": "0x118408D836e64097aeDD0E562b2d8Ccc066515f2",
-        "rCOST": "0x9cFe080e6C15C25B42558F299DC95F23490DFd9D",
-        "rCRCL": "0xf9d98cB3799A68A1a65dC5824e09d0E5Cf169aE2",
-        "rCRWV": "0x74E32e7A271943630b3e03bdB1B208c1C18DE2cD",
-        "rCSCO": "0x0d37a363f558BD326daCa2A1b7a0354f0E329Cf3",
-        "rDELL": "0xBF8e7FeAa48459F2b6D98079d9a4A2917B7Afd68",
-        "rEBAY": "0xe5ABbF3651EdFaf14d725141e409BBDBee647c48",
-        "rEWJ": "0x507e7C99A5Cbd6dE7CfEB51445101469BBd7A3CA",
-        "rEWY": "0xb4dc6F549eEd8Bb67A040581D22C2aB632663491",
-        "rFLHY": "0x8191Ecb1Bb21f0EbA39E9b5493D95Cd635AC5916",
-        "rGDX": "0x75be7bABEAD6891614C20096d241c62e0472777D",
-        "rGLD": "0x50920d9D0FAbAd9E2A35483EDc085241259Af943",
-        "rGLXY": "0xC11a6A1cDb8881CCF0bc9676ebD9014599717B1f",
-        "rGME": "0xC74A0c80A5f22E17c794FeE9C51F05608123A406",
-        "rGOOGL": "0xFD41cc8Fe26cED4EdF06416CA19A1801C28dE749",
-        "rHOOD": "0xfF29018A4828043E42a4bDB2E53C925e1ed3A8ea",
-        "rIAU": "0x3b6513Eda3079a579470ed1708c5FFe2C7E032FC",
-        "rIBM": "0x8d1Fc36bC1120e1E7C81D93C860e221108872454",
-        "rINTC": "0xfCc0b1cf44EDDea034A77d6F7A89d6dd100414D1",
-        "rIONQ": "0x22eA6260Ee1b4b27F44c601EADea37c12E29420C",
-        "rIREN": "0xd6678be8A30fB9Aebb76AD58E6d654Cf9a6e4c57",
-        "rIWM": "0x45e0E284f85E492C09fDAf658d5D5303F5330C71",
-        "rJPM": "0x25c42a30945D631aB27006E180A63eF3BA80C487",
-        "rKWEB": "0x1aE1cF9BAb83D51658410916f6034dcBc18334AE",
-        "rLLY": "0x69A5BfF791abED89766569b0fF72f9109Fc2c2Ea",
-        "rMAGS": "0x89124e7F0B17E36Bb1F5B9471D50d23d20190B92",
-        "rMETA": "0x56B1eD68479d6e0B8456B51e2fb53ea2018c8565",
-        "rMRK": "0x4DbDC35DEb40dA6e4a493fa131b5afc65b584E6d",
-        "rMRVL": "0x07355E54581F62aB5c46e5780119343D27585b4F",
-        "rMSFT": "0x0a6D16EFf749Fb034435b9e4A2c3F47BDEa274f4",
-        "rMSTR": "0xd32F66C6e54AC1F554276339e43F07afbEDd71f9",
-        "rMU": "0x6f2Def3E423c2f5c1E1FF264B52aFDfe92002438",
-        "rNBIS": "0x5b41d7C03A9610Fd73470C78eC9B14743f7a112F",
-        "rNFLX": "0x4f392b1102fdc50B84975D792BbD1314fb095c61",
-        "rNOW": "0x3D12277848cDB82952e2dD4D89678eb5a0B73dD3",
-        "rNVDA": "0x01593F795c71095B51276233Fb458E027Ec708A1",
-        "rOKLO": "0xd4453DbA84C0AD1FF64e62d8f8d76B97F2f05d22",
-        "rORCL": "0x47548Bc306145b72C943b89972Cb34A242EBcB2c",
-        "rPG": "0x7a51DBb504Ac6054ed2e59edd6A286C4092d4731",
-        "rPLTR": "0xFC05cb26DF59C6dBA7D5ccF97ac7449dE19f1EE8",
-        "rQCOM": "0x0a12BE9Cd0B592F978B718CDB13F61bc95A18C82",
-        "rQQQ": "0x7665acf818567a1Ba45DB6306bdb7d82aCB83d01",
-        "rRGTI": "0xE363248beD4be45eD09715C07Fdc82D9daa72c91",
-        "rRKLB": "0x1FeC4967d89764623f28E017A1a77CA7e74909Fa",
-        "rSGOV": "0xDb3A463814620117D19937c8c7FfdB779f419f68",
-        "rSKHY": "0xdf2F000DDb7257A2e5B1f5Cdd3FC403810295a27",
-        "rSLV": "0x1CAA3B6a4cC14fD862D60446A7f92036b610D8AD",
-        "rSMCI": "0xf78Bc4866DF4a9F6117A43dFe10ed52aeCd95FEd",
-        "rSMH": "0x284C51027632b896d4525ff5F775A36274df7182",
-        "rSNDK": "0x7C09390f8E7884fbd200Fc583dD59f97eE9d479E",
-        "rSPCX": "0x0992d34006231Be63dFFA37813BCb5Aa8800861A",
-        "rSPY": "0x2DB1F730B33E0D1f22283e457F3d8Dc9c209BEA7",
-        "rSTRC": "0x8C87b38356bC9BdEA38D752Ff7042aA15e52815C",
-        "rTLT": "0x8F63D47f918686515fFedEF6b8C685Be73417970",
-        "rTSLA": "0xac0f2D7ce29c378359CF049233502920040E595A",
-        "rTSM": "0x1Be78d366008e506Aa5Cc14B3AADed181acC4b5c",
-        "rTTWO": "0xffC60F375F25C42ca6633b6Ba5F935246F00d20D",
-        "rUNH": "0x2a3321Ad7485BeC6EfEfFE02cCFDD23C4781BB40",
-        "rUSAR": "0x133d8cCd10Cb7bad58F60588c0dED14031B19839",
-        "rUSFR": "0xDf622623D0Eb95ABaEA3ee4f98079F8d19a6180B",
-        "rV": "0x3799d9BB3AFDDcEAA76A17FBbfAD0d91B539A0Db",
-        "rVTI": "0x17786c6cFCe7913802eE7B1124331c4eb5E555ef",
-        "rWEN": "0xb5bD37Ca07995bdbBF0196486cF012A70E7734AB",
-        "rWMT": "0xF7AcFb3c9F2c195bA0143638970a59359e7f2D2B",
-        "rXOM": "0xA4b0d402e7CDEf1aA52D5176AEADeCA34e8De13c"
+      "originationFeeReceiver": null
+    }
+  },
+  "stage": {
+    "id": "S1",
+    "at": "2026-12-11T00:46Z",
+    "block": 532204265,
+    "hub": "P1 HubGuard, ops 20579; fee 0, 10 USDC/h (stand-in for POP-43), flash off",
+    "escrows": "stock skim block: hook config (address(0), OP_SKIM=32); P2 storage left in place"
+  },
+  "hubs": [
+    {
+      "id": "reality",
+      "issuer": "reality",
+      "address": "0x1296b5d145CC0F54C23896F37570D477e22EF9Ec",
+      "hookOps": 20579,
+      "escrowHook": {
+        "target": null,
+        "ops": 32
       },
+      "supplyCapUsdc": 1000,
+      "borrowCapUsdc": 500,
+      "interestFeeBps": 1000,
+      "maxLiqDiscountBps": 1500,
+      "liqCoolOffSec": 1,
+      "feeReceiver": "0x3CB68a6762041aA05E762814A8791CA9d98E79A0",
+      "p1": {
+        "feeBps": 0,
+        "limitUsdc6": 10000000,
+        "windowSec": 3600,
+        "flash": 0,
+        "feeReceiver": null
+      },
+      "escrowCapTokens": 10,
       "collateral": [
         {
           "symbol": "AAPLx",
@@ -322,7 +155,8 @@
           "token": "0x9d275685dC284C8eB1C79f6ABA7a63Dc75ec890a",
           "feedV8": "0x0008e64e9538dea4c50f9a8203d2c8993b6f3756da73cabafbb204637310c450",
           "escrow": "0x234aE414Aeb2c926B758742BAe71D03f04dF0F4D",
-          "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused"
+          "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused",
+          "band": "C"
         },
         {
           "symbol": "NVDAx",
@@ -332,7 +166,8 @@
           "token": "0xc845b2894dBddd03858fd2D643B4eF725fE0849d",
           "feedV8": "0x0008adc184847ba8d17f0030c15e78f61b83eda2e190f30346c4ea3babed647d",
           "escrow": "0x3f85Bb7b3eAb9a454B55331b2C1ef4F6C022cb08",
-          "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused"
+          "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused",
+          "band": "C"
         },
         {
           "symbol": "SPYx",
@@ -342,7 +177,8 @@
           "token": "0x90A2a4c76b5D8c0bc892A69EA28Aa775a8f2dD48",
           "feedV8": "0x00081025c627b3392ee8bfeb1dbd1297382cbf2dadc30aeedacb3278a9f0b21f",
           "escrow": "0x82E79710eAdbe6E8fa9780083968a17503Ea7d97",
-          "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused"
+          "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused",
+          "band": "C"
         },
         {
           "symbol": "QQQx",
@@ -352,7 +188,8 @@
           "token": "0xa753A7395cAe905Cd615Da0B82A53E0560f250af",
           "feedV8": "0x0008707410e2c111fb0e80cab2fa004b215eea2d95b106e700243f9ebcc8fbd9",
           "escrow": "0x4F38bD982a0dCB9bD3F215909495B802Bbd48e0E",
-          "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused"
+          "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused",
+          "band": "C"
         },
         {
           "symbol": "TSLAx",
@@ -362,7 +199,8 @@
           "token": "0x8aD3c73F833d3F9A523aB01476625F269aEB7Cf0",
           "feedV8": "0x00084edc844a6f88449c59c8cfcdb2225799a2330503472cb0bc4f9369a717fa",
           "escrow": "0xd90e37FE54581DD1e2D9c2F4A26ae9285A00238f",
-          "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused"
+          "retired": "2026-12-07: Reality only (POP-98); caps 0, oracle asset paused",
+          "band": "C"
         },
         {
           "symbol": "rUSO",
@@ -379,7 +217,8 @@
           "feedV8": "",
           "escrow": "0x9218c8F3913d0F172b65049FB5bf715F45ffD7d3",
           "seeded": true,
-          "retired": "2026-12-11: dropped from the asset list (publicly traded partnership: Reality offers no trading in PTPs (Alpaca), RFQ inactive (RE-21)); caps 0, oracle asset paused"
+          "retired": "2026-12-11: dropped from the asset list (publicly traded partnership: Reality offers no trading in PTPs (Alpaca), RFQ inactive (RE-21)); caps 0, oracle asset paused",
+          "band": "C"
         },
         {
           "symbol": "rAAPL",
@@ -395,7 +234,8 @@
           },
           "feedV8": "0x0008e64e9538dea4c50f9a8203d2c8993b6f3756da73cabafbb204637310c450",
           "escrow": "0x6D6Eca68b2FaAa5E94138743fA6A64C8BAF38744",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rABBV",
@@ -411,7 +251,8 @@
           },
           "feedV8": "",
           "escrow": "0x081bbb3F8AA02016b10B172eF79FB9950bc74276",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rADBE",
@@ -427,7 +268,8 @@
           },
           "feedV8": "",
           "escrow": "0x1Ee5C6862B5DD33d274704D368dc9CA649429093",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rAIQ",
@@ -443,7 +285,8 @@
           },
           "feedV8": "",
           "escrow": "0x2E14af7d4A373FF49A88cb92784B27f6DF01c711",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rAMC",
@@ -459,7 +302,8 @@
           },
           "feedV8": "",
           "escrow": "0x49fc2987FEb0f0A68fF051e5FF9FF4d8a2e8186c",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rAMD",
@@ -475,7 +319,8 @@
           },
           "feedV8": "",
           "escrow": "0x5BA46EB83D64401F1FaceBa583b23083C24Dbcae",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rAMZN",
@@ -491,7 +336,8 @@
           },
           "feedV8": "0x0008fdc9c3ba3f3a8f44424d7e1d9f56ca47510fe942985b41622f7314bedd8b",
           "escrow": "0xD1700706ACf5934c6b30BbFbb3b932e702B8dD16",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rANT",
@@ -507,7 +353,8 @@
           },
           "feedV8": "",
           "escrow": "0x1D32Fc2cf9493AB65c2E6D45eadc422358a790Fc",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rARM",
@@ -523,7 +370,8 @@
           },
           "feedV8": "",
           "escrow": "0xEe5531bC3D63F08F36F42957a0c1bcA076F3465d",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rASML",
@@ -539,7 +387,8 @@
           },
           "feedV8": "",
           "escrow": "0x3453b803fa8D4943b393780135E7aB28a646961c",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rAVGO",
@@ -555,7 +404,8 @@
           },
           "feedV8": "0x0008d359fc8ab7c6fd7e2d0ae118650a378980a8762b74de2b354ac60bbd3ddc",
           "escrow": "0x53Bb224538cAfA2Ef5dfFdce12aDb2458cC1B217",
-          "seeded": false
+          "seeded": false,
+          "band": "C"
         },
         {
           "symbol": "rBABA",
@@ -571,7 +421,8 @@
           },
           "feedV8": "",
           "escrow": "0x9ED170C9bC8A2f9E44dE0ea66F7fF40a4271a067",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rBIL",
@@ -587,7 +438,8 @@
           },
           "feedV8": "",
           "escrow": "0xCB09fA9dDb0a87cAE002C5F132B2e7FCa48662e6",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rBLSH",
@@ -603,7 +455,8 @@
           },
           "feedV8": "",
           "escrow": "0x0a78F1a5e8364026F73D2958C1668435e43829D3",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rBMNR",
@@ -619,7 +472,8 @@
           },
           "feedV8": "",
           "escrow": "0x031eC7Aa2e00594E3010F901773b15c4E3A992E0",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rBX",
@@ -635,7 +489,8 @@
           },
           "feedV8": "",
           "escrow": "0xF96087Fd333c4Cb7F96f6685587ab370bdAbA252",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rCBRS",
@@ -651,7 +506,8 @@
           },
           "feedV8": "",
           "escrow": "0xEDe8e514BdF1155CEbB37588Ea92842Fb79e9BF5",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rCLSK",
@@ -667,7 +523,8 @@
           },
           "feedV8": "",
           "escrow": "0x7eD35393E7da7897f1894b6CaBAB1bdbD1b70Bac",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rCOIN",
@@ -683,7 +540,8 @@
           },
           "feedV8": "0x000807d210856cc2783978eb01ba478aa6ae15b7bad433e3a10e9c343421cc49",
           "escrow": "0x118408D836e64097aeDD0E562b2d8Ccc066515f2",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rCOST",
@@ -699,7 +557,8 @@
           },
           "feedV8": "0x0008bc069ce02daf358e485a89201f01e6bf84aefdfeadde76aea9e32ef48f39",
           "escrow": "0x9cFe080e6C15C25B42558F299DC95F23490DFd9D",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rCRCL",
@@ -715,7 +574,8 @@
           },
           "feedV8": "0x00085c75b99cce998b2b3f606d931aedf20cc60f3f25de30afb4afc8537e29c5",
           "escrow": "0xf9d98cB3799A68A1a65dC5824e09d0E5Cf169aE2",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rCRWV",
@@ -731,7 +591,8 @@
           },
           "feedV8": "",
           "escrow": "0x74E32e7A271943630b3e03bdB1B208c1C18DE2cD",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rCSCO",
@@ -747,7 +608,8 @@
           },
           "feedV8": "",
           "escrow": "0x0d37a363f558BD326daCa2A1b7a0354f0E329Cf3",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rDELL",
@@ -763,7 +625,8 @@
           },
           "feedV8": "",
           "escrow": "0xBF8e7FeAa48459F2b6D98079d9a4A2917B7Afd68",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rEBAY",
@@ -779,7 +642,8 @@
           },
           "feedV8": "",
           "escrow": "0xe5ABbF3651EdFaf14d725141e409BBDBee647c48",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rEWJ",
@@ -795,7 +659,8 @@
           },
           "feedV8": "",
           "escrow": "0x507e7C99A5Cbd6dE7CfEB51445101469BBd7A3CA",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rEWY",
@@ -811,7 +676,8 @@
           },
           "feedV8": "",
           "escrow": "0xb4dc6F549eEd8Bb67A040581D22C2aB632663491",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rFLHY",
@@ -827,7 +693,8 @@
           },
           "feedV8": "",
           "escrow": "0x8191Ecb1Bb21f0EbA39E9b5493D95Cd635AC5916",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rGDX",
@@ -843,7 +710,8 @@
           },
           "feedV8": "",
           "escrow": "0x75be7bABEAD6891614C20096d241c62e0472777D",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rGLD",
@@ -859,7 +727,8 @@
           },
           "feedV8": "0x000802acecf3ee05bc33c0af01b9fcc6b6fa6b4fdcbfe84d7bebedf81e193f76",
           "escrow": "0x50920d9D0FAbAd9E2A35483EDc085241259Af943",
-          "seeded": false
+          "seeded": false,
+          "band": "C"
         },
         {
           "symbol": "rGLXY",
@@ -875,7 +744,8 @@
           },
           "feedV8": "0x000897d41afa91e483baed7e83520eab8ff6b1a43fb579bfac752eed9e171838",
           "escrow": "0xC11a6A1cDb8881CCF0bc9676ebD9014599717B1f",
-          "seeded": false
+          "seeded": false,
+          "band": "C"
         },
         {
           "symbol": "rGME",
@@ -891,7 +761,8 @@
           },
           "feedV8": "",
           "escrow": "0xC74A0c80A5f22E17c794FeE9C51F05608123A406",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rGOOGL",
@@ -907,7 +778,8 @@
           },
           "feedV8": "0x00081e842c78eee5a521e7c876e749715e980f07349f9edf868fe1078403d6b1",
           "escrow": "0xFD41cc8Fe26cED4EdF06416CA19A1801C28dE749",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rHOOD",
@@ -923,7 +795,8 @@
           },
           "feedV8": "0x00088cf407215dc12239f90b6b4837571aca4939a65cfa564a50af23f48aef37",
           "escrow": "0xfF29018A4828043E42a4bDB2E53C925e1ed3A8ea",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rIAU",
@@ -939,7 +812,8 @@
           },
           "feedV8": "",
           "escrow": "0x3b6513Eda3079a579470ed1708c5FFe2C7E032FC",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rIBM",
@@ -955,7 +829,8 @@
           },
           "feedV8": "",
           "escrow": "0x8d1Fc36bC1120e1E7C81D93C860e221108872454",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rINTC",
@@ -971,7 +846,8 @@
           },
           "feedV8": "0x0008824be780804b30acdbb2882c2b69492c9cb08b9fa76ebf878d0770574ffe",
           "escrow": "0xfCc0b1cf44EDDea034A77d6F7A89d6dd100414D1",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rIONQ",
@@ -987,7 +863,8 @@
           },
           "feedV8": "",
           "escrow": "0x22eA6260Ee1b4b27F44c601EADea37c12E29420C",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rIREN",
@@ -1003,7 +880,8 @@
           },
           "feedV8": "",
           "escrow": "0xd6678be8A30fB9Aebb76AD58E6d654Cf9a6e4c57",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rIWM",
@@ -1019,7 +897,8 @@
           },
           "feedV8": "",
           "escrow": "0x45e0E284f85E492C09fDAf658d5D5303F5330C71",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rJPM",
@@ -1035,7 +914,8 @@
           },
           "feedV8": "0x00085461dd54673840cb926c7389bc290cc8927e88b1667c790c7b281b6f9de6",
           "escrow": "0x25c42a30945D631aB27006E180A63eF3BA80C487",
-          "seeded": false
+          "seeded": false,
+          "band": "C"
         },
         {
           "symbol": "rKWEB",
@@ -1051,7 +931,8 @@
           },
           "feedV8": "",
           "escrow": "0x1aE1cF9BAb83D51658410916f6034dcBc18334AE",
-          "seeded": false
+          "seeded": false,
+          "band": "C"
         },
         {
           "symbol": "rLLY",
@@ -1067,7 +948,8 @@
           },
           "feedV8": "0x000827a1df383f7dc07b69296e8b1dad2d99ec5449a4d79f607d57322506931e",
           "escrow": "0x69A5BfF791abED89766569b0fF72f9109Fc2c2Ea",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rMAGS",
@@ -1083,7 +965,8 @@
           },
           "feedV8": "",
           "escrow": "0x89124e7F0B17E36Bb1F5B9471D50d23d20190B92",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rMETA",
@@ -1099,7 +982,8 @@
           },
           "feedV8": "0x00088422d6a0bd0e30f82246e9ad7354da6b6ebfde4c413938009734c291825c",
           "escrow": "0x56B1eD68479d6e0B8456B51e2fb53ea2018c8565",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rMRK",
@@ -1115,7 +999,8 @@
           },
           "feedV8": "0x0008ce11885a76deaf94efa91c27334788b42b0cbdfb583b5bca254c6459f81f",
           "escrow": "0x4DbDC35DEb40dA6e4a493fa131b5afc65b584E6d",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rMRVL",
@@ -1131,7 +1016,8 @@
           },
           "feedV8": "",
           "escrow": "0x07355E54581F62aB5c46e5780119343D27585b4F",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rMSFT",
@@ -1147,7 +1033,8 @@
           },
           "feedV8": "0x00085fe74e859b8c948f8cb161533d54e50982e27474f4d1537caa5bc7e943a2",
           "escrow": "0x0a6D16EFf749Fb034435b9e4A2c3F47BDEa274f4",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rMSTR",
@@ -1163,7 +1050,8 @@
           },
           "feedV8": "0x00081af08dfd67dcee9394faecd71eb1dc586eb2a396509f1c49380976d69739",
           "escrow": "0xd32F66C6e54AC1F554276339e43F07afbEDd71f9",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rMU",
@@ -1179,7 +1067,8 @@
           },
           "feedV8": "",
           "escrow": "0x6f2Def3E423c2f5c1E1FF264B52aFDfe92002438",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rNBIS",
@@ -1195,7 +1084,8 @@
           },
           "feedV8": "",
           "escrow": "0x5b41d7C03A9610Fd73470C78eC9B14743f7a112F",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rNFLX",
@@ -1211,7 +1101,8 @@
           },
           "feedV8": "0x0008e9aa2aebbb1aa92cfa0494db3e0451859a97ed94edabdcb7a09d384c8a06",
           "escrow": "0x4f392b1102fdc50B84975D792BbD1314fb095c61",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rNOW",
@@ -1227,7 +1118,8 @@
           },
           "feedV8": "",
           "escrow": "0x3D12277848cDB82952e2dD4D89678eb5a0B73dD3",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rNVDA",
@@ -1243,7 +1135,8 @@
           },
           "feedV8": "0x0008adc184847ba8d17f0030c15e78f61b83eda2e190f30346c4ea3babed647d",
           "escrow": "0x01593F795c71095B51276233Fb458E027Ec708A1",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rOKLO",
@@ -1259,7 +1152,8 @@
           },
           "feedV8": "",
           "escrow": "0xd4453DbA84C0AD1FF64e62d8f8d76B97F2f05d22",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rORCL",
@@ -1275,7 +1169,8 @@
           },
           "feedV8": "0x0008b4f42581c59c260a35bda25e886060f282a5ff64ca241787eaf1a96dc0c0",
           "escrow": "0x47548Bc306145b72C943b89972Cb34A242EBcB2c",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rPG",
@@ -1291,7 +1186,8 @@
           },
           "feedV8": "0x0008bdecf44da90ca5f4406c149ea39aea5dedc0fbb00f28b93a5c7f84469121",
           "escrow": "0x7a51DBb504Ac6054ed2e59edd6A286C4092d4731",
-          "seeded": false
+          "seeded": false,
+          "band": "C"
         },
         {
           "symbol": "rPLTR",
@@ -1307,7 +1203,8 @@
           },
           "feedV8": "0x000821400ccabdb11552818414fe69f587c214e2c99ec5bc2a01e4a5db22548f",
           "escrow": "0xFC05cb26DF59C6dBA7D5ccF97ac7449dE19f1EE8",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rQCOM",
@@ -1323,7 +1220,8 @@
           },
           "feedV8": "",
           "escrow": "0x0a12BE9Cd0B592F978B718CDB13F61bc95A18C82",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rQQQ",
@@ -1339,7 +1237,8 @@
           },
           "feedV8": "0x0008707410e2c111fb0e80cab2fa004b215eea2d95b106e700243f9ebcc8fbd9",
           "escrow": "0x7665acf818567a1Ba45DB6306bdb7d82aCB83d01",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rRGTI",
@@ -1355,7 +1254,8 @@
           },
           "feedV8": "",
           "escrow": "0xE363248beD4be45eD09715C07Fdc82D9daa72c91",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rRKLB",
@@ -1371,7 +1271,8 @@
           },
           "feedV8": "",
           "escrow": "0x1FeC4967d89764623f28E017A1a77CA7e74909Fa",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rSGOV",
@@ -1387,7 +1288,8 @@
           },
           "feedV8": "",
           "escrow": "0xDb3A463814620117D19937c8c7FfdB779f419f68",
-          "seeded": false
+          "seeded": false,
+          "band": "C"
         },
         {
           "symbol": "rSKHY",
@@ -1403,7 +1305,8 @@
           },
           "feedV8": "",
           "escrow": "0xdf2F000DDb7257A2e5B1f5Cdd3FC403810295a27",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rSLV",
@@ -1419,7 +1322,8 @@
           },
           "feedV8": "",
           "escrow": "0x1CAA3B6a4cC14fD862D60446A7f92036b610D8AD",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rSMCI",
@@ -1435,7 +1339,8 @@
           },
           "feedV8": "",
           "escrow": "0xf78Bc4866DF4a9F6117A43dFe10ed52aeCd95FEd",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rSMH",
@@ -1451,7 +1356,8 @@
           },
           "feedV8": "",
           "escrow": "0x284C51027632b896d4525ff5F775A36274df7182",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rSNDK",
@@ -1467,7 +1373,8 @@
           },
           "feedV8": "",
           "escrow": "0x7C09390f8E7884fbd200Fc583dD59f97eE9d479E",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rSPCX",
@@ -1483,7 +1390,8 @@
           },
           "feedV8": "0x0008b6d97a50e7b36f8755eadf3ce420445a600392be0381c2a6200504776d33",
           "escrow": "0x0992d34006231Be63dFFA37813BCb5Aa8800861A",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rSPY",
@@ -1499,7 +1407,8 @@
           },
           "feedV8": "0x00081025c627b3392ee8bfeb1dbd1297382cbf2dadc30aeedacb3278a9f0b21f",
           "escrow": "0x2DB1F730B33E0D1f22283e457F3d8Dc9c209BEA7",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rSTRC",
@@ -1515,7 +1424,8 @@
           },
           "feedV8": "0x0008af7f045a765dfdc071b9e7bf16246d22bb3f80966a8a350d560354a88532",
           "escrow": "0x8C87b38356bC9BdEA38D752Ff7042aA15e52815C",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rTLT",
@@ -1531,7 +1441,8 @@
           },
           "feedV8": "",
           "escrow": "0x8F63D47f918686515fFedEF6b8C685Be73417970",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rTSLA",
@@ -1547,7 +1458,8 @@
           },
           "feedV8": "0x00084edc844a6f88449c59c8cfcdb2225799a2330503472cb0bc4f9369a717fa",
           "escrow": "0xac0f2D7ce29c378359CF049233502920040E595A",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rTSM",
@@ -1563,7 +1475,8 @@
           },
           "feedV8": "",
           "escrow": "0x1Be78d366008e506Aa5Cc14B3AADed181acC4b5c",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rTTWO",
@@ -1579,7 +1492,8 @@
           },
           "feedV8": "",
           "escrow": "0xffC60F375F25C42ca6633b6Ba5F935246F00d20D",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rUNH",
@@ -1595,7 +1509,8 @@
           },
           "feedV8": "0x0008a4024288f44e446b2011564794e21358d736fdae1eb615724c42b3dbea25",
           "escrow": "0x2a3321Ad7485BeC6EfEfFE02cCFDD23C4781BB40",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rUSAR",
@@ -1611,7 +1526,8 @@
           },
           "feedV8": "",
           "escrow": "0x133d8cCd10Cb7bad58F60588c0dED14031B19839",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rUSFR",
@@ -1627,7 +1543,8 @@
           },
           "feedV8": "",
           "escrow": "0xDf622623D0Eb95ABaEA3ee4f98079F8d19a6180B",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rV",
@@ -1643,7 +1560,8 @@
           },
           "feedV8": "0x0008b3b4c755a6f5bdec6edcac5965cc9a3abd9fd6f92f9de97d608dfdea3a68",
           "escrow": "0x3799d9BB3AFDDcEAA76A17FBbfAD0d91B539A0Db",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rVTI",
@@ -1659,7 +1577,8 @@
           },
           "feedV8": "0x0008bffa636b91f8aa6feae06c233c0b04010db7cdade6ff5c5e78ffae4668fe",
           "escrow": "0x17786c6cFCe7913802eE7B1124331c4eb5E555ef",
-          "seeded": false
+          "seeded": false,
+          "band": "C"
         },
         {
           "symbol": "rWEN",
@@ -1675,7 +1594,8 @@
           },
           "feedV8": "",
           "escrow": "0xb5bD37Ca07995bdbBF0196486cF012A70E7734AB",
-          "seeded": true
+          "seeded": true,
+          "band": "C"
         },
         {
           "symbol": "rWMT",
@@ -1691,7 +1611,8 @@
           },
           "feedV8": "0x0008c58fdc9dd482e56d1682e9d87de321bc4c56b755c97b9d2972957d334b5c",
           "escrow": "0xF7AcFb3c9F2c195bA0143638970a59359e7f2D2B",
-          "seeded": false
+          "seeded": false,
+          "band": "C"
         },
         {
           "symbol": "rXOM",
@@ -1707,22 +1628,10 @@
           },
           "feedV8": "0x0008952e6784f1c5f0d02c64b6c42f02dbd065ac684d7fd38eb4f7b3dc736a91",
           "escrow": "0xA4b0d402e7CDEf1aA52D5176AEADeCA34e8De13c",
-          "seeded": false
+          "seeded": false,
+          "band": "C"
         }
-      ],
-      "usdcUsdOracle": "0xCDbe03E7A1B112dBE64f329B247Af5CE2101a4Df",
-      "router": "0xEb06159cd9bf2A867a2E5a121a2728a50E012617",
-      "irm": "0x7fc2C5b32b28e458C43e23AfBD02674fCD98BBdb",
-      "hub": "0x1296b5d145CC0F54C23896F37570D477e22EF9Ec",
-      "P1_HubGuard": "0x24D6feb47CDb9b4f177c0C3c351941dC2c0Bcd11",
-      "P2_EscrowGuard": "0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b",
-      "stage": {
-        "id": "S1",
-        "at": "2026-12-11T00:46Z",
-        "block": 532204265,
-        "hub": "P1 HubGuard, ops 20579; fee 0, 10 USDC/h (stand-in for POP-43), flash off",
-        "escrows": "stock skim block: hook config (address(0), OP_SKIM=32); P2 storage left in place"
-      }
+      ]
     }
-  }
+  ]
 }

@@ -25,11 +25,11 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default="docs/arbitrumTest/data/tenderly/alert-fixtures.json")
     a = ap.parse_args()
-    d = json.load(open("deployments/arbitrum.json"))
-    c, acc = d["instances"]["C-v2"], d["accounts"]
-    W, ORACLE, ROUTER, HUB = acc["devWallet"], c["oracle"], c["router"], c["hub"]
-    KEEPER = c["roles"]["oracleKeeper"]
-    raapl = next(x for x in c["collateral"] if x["symbol"] == "rAAPL")
+    m = json.load(open("deployments/arbitrum-c.json"))
+    hub = m["hubs"][0]
+    W, ORACLE, ROUTER, HUB = m["accounts"]["devWallet"], m["oracle"]["address"], m["router"], hub["address"]
+    KEEPER = m["roles"]["oracleKeeper"]
+    raapl = next(x for x in hub["collateral"] if x["symbol"] == "rAAPL")
     RAAPL, E_RAAPL = raapl["token"], raapl["escrow"]
     # Reality roles (Reality.md, controls table)
     ADMIN_SAFE = "0xE6568007dB6E9188798AE0b65e5532F14a1ABcBB"

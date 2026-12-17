@@ -1,6 +1,6 @@
 # Shared helpers for the Arbitrum test-instance runners. Source after setting MODE (fork|live) and LOGS.
 #   chain_init            start anvil (fork) or select live; sets R, SIGN, FSIGN
-#   load_instance A|B     instance addresses from deployments/arbitrum.json
+#   load_instance A|B|C   instance addresses: A|B from deployments/archive/arbitrum-ab.json, C from deployments/arbitrum-c.json ($C_JSON)
 #   send STEP DESC to sig args...            send a tx; record hash; stop on revert
 #   expect_revert STEP DESC ERRSIG to sig... eth_call must revert with ERRSIG
 #   expect_ok STEP DESC to sig args...       eth_call must succeed
@@ -11,19 +11,15 @@ export PATH="$HOME/.foundry/bin:$PATH" FOUNDRY_DISABLE_NIGHTLY_WARNING=1
 getv() { grep -E "^$1=" .env | head -1 | cut -d= -f2- | tr -d '\r"'"'"' '; }
 LIVE="https://arb-mainnet.g.alchemy.com/v2/$(getv ALCHEMY_API_KEY)"
 
-W=0x3CB68a6762041aA05E762814A8791CA9d98E79A0
-S1=0x3CB68A6762041aa05E762814a8791ca9D98e79A1
-S2=0x3Cb68A6762041aa05e762814A8791ca9d98e79a2
-S3=0x3cB68A6762041Aa05E762814a8791CA9d98E79a3
-AGENT=0x644950c41beb265ecbb3c093f83f7f5303e6f500
-RONIN=0x098B716B8Aaf21512996dC57EB0615e2383E2f96
-EVC=0x6302ef0F34100CDDFb5489fbcB6eE1AA95CD1066
-USDC=0xaf88d065e77c8cC2239327C5EDb3A432268e5831
-USD=0x0000000000000000000000000000000000000348
-WRAP=0x943BF64D566c32A2Bcd41AC92FB63C111cC9De8f
-TOKEN=0x9d275685dC284C8eB1C79f6ABA7a63Dc75ec890a
-RAAPL=0xaBa5e0C80e9f58E391214689fB342049C0d31892
-BACKED_EOA=0x5F7A4c11bde4f218f0025Ef444c369d838ffa2aD
+eval "$(python3 - <<'EOF'
+import json
+m = json.load(open("deployments/arbitrum-c.json")); a, e = m["accounts"], m["external"]
+print(" ".join(f"{k}={v}" for k, v in dict(
+    W=a["devWallet"], S1=a["devSub1"], S2=a["devSub2"], S3=a["devSub3"], AGENT=a["okuAgent"], RONIN=a["ronin"],
+    EVC=e["evc"], USDC=e["usdc"], USD=e["usd"], WRAP=e["aaplxWrapperV2"], TOKEN=e["aaplxToken"], RAAPL=e["rAAPL"],
+    BACKED_EOA=e["backedEoa"]).items()))
+EOF
+)"
 ZERO=0x0000000000000000000000000000000000000000
 BATCH_SIG='batch((address,address,uint256,bytes)[])'
 MAXU=$(cast max-uint)
@@ -51,17 +47,22 @@ load_instance() {
   INSTANCE=$1
   eval "$(python3 - "$1" <<'EOF'
 import json, os, sys
-if sys.argv[1] == "C" and os.environ.get("C_JSON"):  # fork deployments: deploy-c.sh's instance-c.json
-    i = json.load(open(os.environ["C_JSON"]))
+if sys.argv[1] == "C":  # the manifest; fork deployments: deploy-c.sh's instance-c.json (same shape)
+    m = json.load(open(os.environ.get("C_JSON") or "deployments/arbitrum-c.json"))
+    h = m["hubs"][0]
+    e = {x["symbol"]: x["escrow"] for x in h["collateral"]}
+    out = dict(ORACLE=m["oracle"]["address"], ADAPTER=m["oracle"]["adapter"], ROUTER=m["router"], HUB=h["address"],
+               E_AAPL=e.get("AAPLx", ""), E_RAAPL=e.get("rAAPL", ""), ESCROWS="'" + " ".join(e.values()) + "'",
+               P1=m["p1"]["address"], P2=m["p2"]["address"], P3="", P4="", P5="")
 else:
-    i = json.load(open("deployments/arbitrum.json"))["instances"][{"A": "A-zeroContract", "B": "B-peripheral", "C": "C-v2"}[sys.argv[1]]]
-e = i["escrows"]
-out = dict(ORACLE=i["oracle"], ADAPTER=i["adapter"], ROUTER=i["router"], HUB=i["hub"],
-           E_AAPL=e.get("aaplxWrapperV2") or e.get("AAPLx", ""), E_RAAPL=e.get("rAAPL", ""),
-           ESCROWS="'" + " ".join(e.values()) + "'")
-for n, f in (("P1", "P1_HubGuard"), ("P2", "P2_EscrowGuard"), ("P3", "P3_OracleAdminGuard"),
-             ("P4", "P4_KeeperForwarder"), ("P5", "P5_RouterGovernor")):
-    out[n] = i.get(f, "")
+    i = json.load(open("deployments/archive/arbitrum-ab.json"))["instances"][{"A": "A-zeroContract", "B": "B-peripheral"}[sys.argv[1]]]
+    e = i["escrows"]
+    out = dict(ORACLE=i["oracle"], ADAPTER=i["adapter"], ROUTER=i["router"], HUB=i["hub"],
+               E_AAPL=e.get("aaplxWrapperV2") or e.get("AAPLx", ""), E_RAAPL=e.get("rAAPL", ""),
+               ESCROWS="'" + " ".join(e.values()) + "'")
+    for n, f in (("P1", "P1_HubGuard"), ("P2", "P2_EscrowGuard"), ("P3", "P3_OracleAdminGuard"),
+                 ("P4", "P4_KeeperForwarder"), ("P5", "P5_RouterGovernor")):
+        out[n] = i.get(f, "")
 print(" ".join(f"{a}={b}" for a, b in out.items()))
 EOF
 )"
