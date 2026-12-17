@@ -10,7 +10,7 @@ How it was run:
 - **Allowed actions** were sent as transactions.
 - **Blocked actions** ran as `eth_call` against the live state. The runner checked each revert selector, and the run stops on any mismatch.
 
-Addresses are in `Instances.md` and `deployments/arbitrum.json`. All P1–P5 contracts, the oracle, the adapter, the router and the USDC/USD oracle are verified on Arbiscan.
+Addresses are in `Instances.md` and `deployments/archive/arbitrum-ab.json`. All P1–P5 contracts, the oracle, the adapter, the router and the USDC/USD oracle are verified on Arbiscan.
 
 ## Results
 

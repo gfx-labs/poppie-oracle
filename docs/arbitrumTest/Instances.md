@@ -1,6 +1,6 @@
 # Arbitrum test instances
 
-Every address the test instances use on Arbitrum One. The machine-readable copy is `deployments/arbitrum.json`; update both when an instance changes. All instances are test-only: one EOA, the dev wallet, sits behind every role.
+Every address the test instances use on Arbitrum One. The machine-readable copy of C is `deployments/arbitrum-c.json`, of A and B `deployments/archive/arbitrum-ab.json`; update both when an instance changes. All instances are test-only: one EOA, the dev wallet, sits behind every role.
 
 **Internal testing only.** Instance C is the one live instance; A and B are retired. The keeper (oracleSystem) and admin UI (liteUi `admin/`) that drive it are internal test tooling, not the production build. The production keeper and monitor are undecided (POP-77, POP-78). The test plan for C, including the staged peripheral configurations, is POP-98.
 
@@ -11,7 +11,9 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 
 ## Instance C: v2 (POP-101) — replaces A and B
 
-**Status:** live since 2026-12-03 (commit `e31643a`). Addresses are in `deployments/arbitrum.json` as `C-v2`; the key ones are the oracle [0x9F9C…d3A2](https://arbiscan.io/address/0x9F9C71aDf39Fa22d588011e8f664A6Cefb7Cd3A2), the USDC hub [0x1296…F9Ec](https://arbiscan.io/address/0x1296b5d145CC0F54C23896F37570D477e22EF9Ec), P1 [0x24D6…cd11](https://arbiscan.io/address/0x24D6feb47CDb9b4f177c0C3c351941dC2c0Bcd11) and P2 [0x8EBB…C75b](https://arbiscan.io/address/0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b). Seed prices are the 2026-12-03 closing prices. The keeper holds 0.014 ETH. Verified on Arbiscan, including P1 and P2 (the factory-created vaults and IRM are matched automatically). The admin UI (liteUi `v2` branch, `admin/`, https://poppie-arb-admin.fly.dev) and the hosted keeper (Fly app `poppie-arb-keeper`, below) read the addresses from the registry. `oracleSystem/scripts/v2/local/arb-keeper-c.sh` is a local fallback only.
+**Status:** live since 2026-12-03 (commit `e31643a`). Addresses are in `deployments/arbitrum-c.json`; the key ones are the oracle [0x9F9C…d3A2](https://arbiscan.io/address/0x9F9C71aDf39Fa22d588011e8f664A6Cefb7Cd3A2), the USDC hub [0x1296…F9Ec](https://arbiscan.io/address/0x1296b5d145CC0F54C23896F37570D477e22EF9Ec), P1 [0x24D6…cd11](https://arbiscan.io/address/0x24D6feb47CDb9b4f177c0C3c351941dC2c0Bcd11) and P2 [0x8EBB…C75b](https://arbiscan.io/address/0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b). Seed prices are the 2026-12-03 closing prices. The keeper holds 0.014 ETH. Verified on Arbiscan, including P1 and P2 (the factory-created vaults and IRM are matched automatically). The admin UI (liteUi `v2` branch, `admin/`, https://poppie-arb-admin.fly.dev) and the hosted keeper (Fly app `poppie-arb-keeper`, below) read the addresses from the registry. `oracleSystem/scripts/v2/local/arb-keeper-c.sh` is a local fallback only.
+
+**Expected state:** `deployments/arbitrum-c.json` is C's expected state (intent). Diff it against the chain with `FOUNDRY_PROFILE=arb-lending forge script script-lending/CheckConfig.s.sol --rpc-url <arbitrum>` (view calls only; `DIFF` lines fail, `STRICT=1` also fails on null values).
 
 **Design:**
 - Audited oracle and adapter; stock Euler.
@@ -27,7 +29,7 @@ Every address the test instances use on Arbitrum One. The machine-readable copy 
 | S0 | P1, ops 20579 | P2, ops 63 (`setSkimDisabled`) | fee 50 bps, 10 USDC/h, flash off | 2026-12-03 to 2026-12-11 |
 | S1: launch configuration | P1, ops 20579 | none: `(address(0), OP_SKIM)` | fee 0, 10 USDC/h (stand-in for the POP-43 limit), flash off | **live since 2026-12-11 00:46 UTC**; checklist passed live |
 
-The earlier S2 (`HookTargetGuardian`, the zero-contract config) and S3 were dropped on 2026-12-10: P1 is now the launch configuration, and `HookTargetGuardian` would need evk-periphery in the repo. The stage is recorded in `deployments/arbitrum.json` under `C-v2.stage`.
+The earlier S2 (`HookTargetGuardian`, the zero-contract config) and S3 were dropped on 2026-12-10: P1 is now the launch configuration, and `HookTargetGuardian` would need evk-periphery in the repo. The stage is recorded in `deployments/arbitrum-c.json` under `stage`.
 
 **Live S1, 2026-12-11 (POP-98).**
 - `MODE=live CONFIRM=1 c-stage.sh S1` (00:46 UTC, block 532204265): `P1.setHub` fee 0 (`0x3858259f…`), then one EVC batch setting `(address(0), 32)` on all 89 escrows (`0x06930c5f…`). Read back: 89/89 on the stock skim block, hub on P1/20579.
@@ -76,7 +78,7 @@ The earlier S2 (`HookTargetGuardian`, the zero-contract config) and S3 were drop
 3. Fund the keeper `0xf9E5aD9959547864bD490b849D5c312C243F3064` with at least 0.02 ETH; it refuses to push below 0.005. Then start the hosted keeper (above). The local fallback is `oracleSystem/scripts/v2/local/arb-keeper-c.sh` with `RPC=https://arb1.arbitrum.io/rpc` (Reality log scans) and `LOOP=1`; never run it while the Fly machine runs.
 4. Verification runs automatically at the end of a live `deploy-c.sh`; re-run `script/arbitrum/verify.sh` if it reports a failure. In liteUi `admin/`, run `node scripts/sync-deployment.mjs`, then commit; deploy the Fly app.
 5. Optional smoke test: `MODE=live CONFIRM=1 script/arbitrum/c-check.sh` (any stage).
-6. **Reality only (POP-98):** top up the dev wallet to at least 0.004 ETH. Then run `MODE=live script/arbitrum/c-reality-only.sh` in market hours. It writes `C-v2` back into `deployments/arbitrum.json`; then resync the admin UI (`node scripts/sync-deployment.mjs` in liteUi `admin/`).
+6. **Reality only (POP-98):** top up the dev wallet to at least 0.004 ETH. Then run `MODE=live script/arbitrum/c-reality-only.sh` in market hours. It records the result in `deployments/arbitrum-c.json`; then resync the admin UI (`node scripts/sync-deployment.mjs` in liteUi `admin/`).
 
 ## Instance A: zero-contract (2026-11-25, commit `656bbda`)
 

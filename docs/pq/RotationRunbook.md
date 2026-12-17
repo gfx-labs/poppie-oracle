@@ -9,7 +9,7 @@ Use this runbook when a key is suspected compromised, or to move an authority to
 
 ```sh
 export R=$ARB_RPC                       # Arbitrum One RPC
-export ORACLE=0x...  ADAPTER=0x...  ROUTER=0x...  HUB=0x...   # from deployments/arbitrum.json
+export ORACLE=0x...  ADAPTER=0x...  ROUTER=0x...  HUB=0x...   # oracle.address, oracle.adapter, router, hubs[0].address in deployments/arbitrum-prod.json
 export ORACLE_SAFE=0x...  MS_OPS=0x...
 ```
 
@@ -71,7 +71,7 @@ cast calldata "setGovernorAdmin(address)" $NEW_GOV            # to each hub and 
 cast calldata "grantRole(bytes32,address)" $ROLE $NEW_HOLDER  # then revokeRole(bytes32,address) for the old holder
 ```
 
-**Check:** `cast call $ROUTER "governor()(address)"`, and `cast call $VAULT "governorAdmin()(address)"` for every vault in `deployments/arbitrum.json`. For the emergency governor, `hasRole(bytes32,address)` for every role and holder.
+**Check:** `cast call $ROUTER "governor()(address)"`, and `cast call $VAULT "governorAdmin()(address)"` for the hub and every escrow in `deployments/arbitrum-prod.json`. For the emergency governor, `hasRole(bytes32,address)` for every role and holder.
 
 ## 4. Replace the keeper
 
@@ -125,6 +125,6 @@ Then let the keeper push. About 12M gas covers every listed name (Design.md). Ch
 
 ## After any rotation
 
-- Update `deployments/arbitrum.json` roles and the monitor's expected addresses.
+- Update `roles` in `deployments/arbitrum-prod.json` and the monitor's expected addresses.
 - Confirm alerts fired for each admin call (POP-78), and record the incident.
 - If keys were held anywhere outside KMS or a Safe, rotate them too.

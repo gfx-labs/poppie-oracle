@@ -13,7 +13,7 @@ import {EscrowGuard} from "../src/peripheral/capability/EscrowGuard.sol";
 /// @notice Diff a deployment manifest against the chain: view calls only, never broadcasts.
 ///   FOUNDRY_PROFILE=arb-lending [MANIFEST=deployments/arbitrum-c.json] [STRICT=1] forge script script-lending/CheckConfig.s.sol --rpc-url $RPC
 /// Prints `DIFF name expected=x actual=y` and `UNSET name` (null in the manifest), then `CHECKED n DIFF d UNSET u`;
-/// reverts if d > 0, or if STRICT and u > 0.
+/// reverts if d > 0, or if STRICT and u > 0. A collateral `capTokens` overrides the hub's `escrowCapTokens` for that name.
 contract CheckConfig is Script {
     uint256 internal constant ZERO_CAP = 1; // AmountCap raw 1 decodes to 0 (raw 0 means "no cap")
     uint32 internal constant OP_REPAY_OR_LIQUIDATE = 128 | 2048;
@@ -179,7 +179,8 @@ contract CheckConfig is Script {
         bool seeded = vm.parseJsonBool(j, _k(string.concat(ck, ".seeded")));
         _eqB(string.concat(nm, "seeded (oracle has a price)"), seeded, c.lastPrice != 0);
         (uint16 sc,) = e.caps();
-        if (seeded) _u(string.concat(nm, "escrow supply cap"), string.concat(hk, ".escrowCapTokens"), 10 ** dec, AmountCap.decode(sc));
+        string memory capKey = vm.keyExistsJson(j, _k(string.concat(ck, ".capTokens"))) ? string.concat(ck, ".capTokens") : string.concat(hk, ".escrowCapTokens");
+        if (seeded) _u(string.concat(nm, "escrow supply cap"), capKey, 10 ** dec, AmountCap.decode(sc));
         else _eqU(string.concat(nm, "unseeded: escrow supply cap raw"), ZERO_CAP, sc);
     }
 

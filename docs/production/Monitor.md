@@ -59,7 +59,7 @@ The watcher and the freeze service should be small and separately reviewed: they
 
 ### 2.4 Expected state
 
-The monitor must diff the chain against an **expected-state file**: the output of the deployment config check (POP-14; `Operations.md` checklist item 3 and launch step 8), kept under review in the same repository as `deployments/arbitrum.json`. It holds:
+The monitor must diff the chain against an **expected-state file**: the deployment manifest `deployments/arbitrum-prod.json` (`Operations.md` checklist item 3 and launch step 8), kept under review in the same repository. `script-lending/CheckConfig.s.sol` diffs the manifest against the chain (POP-14): the manifest is its input, not its output. It holds:
 
 - every role holder: oracle `admin` (and `pendingAdmin` = 0), `keeper`, adapter `admin`, router `governor`, each vault's `governorAdmin`, every governor and P1 role, Safe owners, thresholds, modules and guards, Earn owner and curator;
 - every oracle setting: `maxPriceAge`, `anchorWindow`, per asset `configured`, breaker, cumulative cap, `maxPriceAge` override;

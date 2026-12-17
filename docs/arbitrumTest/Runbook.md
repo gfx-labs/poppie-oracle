@@ -1,6 +1,6 @@
 # Arbitrum test instance
 
-> All instance addresses: `Instances.md` and `deployments/arbitrum.json`. Instance B (peripheral): `PeripheralDemo.md`.
+> All instance addresses: `Instances.md`, `deployments/arbitrum-c.json` (C) and `deployments/archive/arbitrum-ab.json` (A, B). Instance B (peripheral): `PeripheralDemo.md`.
 
 A small, real-funds test on Arbitrum One: the audited oracle and adapter, the oracleSystem v2 test
 keeper, and a one-hub Euler lending stack. Production pieces that need cloud or decisions (GCP KMS,
