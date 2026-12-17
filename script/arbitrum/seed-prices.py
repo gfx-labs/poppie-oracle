@@ -14,9 +14,11 @@ session's limit. If a feed is in session but fails a check, the ticker is refuse
 from another feed. With no feed in session (market closed), it takes the first readable non-zero
 of single, reg, ext (the last regular or extended-hours price, labelled `closed` with its mid
 age); an overnight-only reading out of session is not used (it can be several % stale). A market
-status of 0 (unknown) is refused. Where the Candlestick API covers the ticker, the price is cross-checked
-against its latest close; a mismatch above --tolerance means a feed is mapped to the wrong
-ticker, and the script exits non-zero. Tickers with no readable feed are listed and left out:
+status of 0 (unknown) is refused. Where the Candlestick API covers the ticker, a regular-hours price is
+cross-checked against its latest close; a mismatch above --tolerance means a feed is mapped to the wrong
+ticker, and the script exits non-zero. Outside regular hours the Candlestick series holds the last
+regular close (no extended or overnight bars), so the check uses the reg (or single) feed's last price
+instead and the seed's own deviation is only reported. Tickers with no readable feed are listed and left out:
 they stay unseeded on the oracle until a feed is entitled (POP-84).
 
 Writes {"<ticker>": "<price18>", ...} (equity prices, before the multiplier) to --out.
@@ -188,14 +190,17 @@ def main():
         sp = spread(r)
         sp_s = f" spread={sp:.3%}" if sp is not None else ""
         c, ct = candle_last(tok, t)
-        if c:
-            dev = abs(mid - c) / c
+        ref = kind if label in ("single", "reg") else next((k for k in ("reg", "single") if k in reads and reads[k]["mid"] > 0), None)
+        if c and ref:
+            dev = abs(reads[ref]["mid"] - c) / c
             ok = dev <= a.tolerance
             xcheck = f"candle ${c / 1e18:>10.4f} dev={dev:.4%} {'ok' if ok else 'MISMATCH'}"
+            if ref != kind:
+                xcheck += f" (via {ref} last ${reads[ref]['mid'] / 1e18:.4f}; seed off close {abs(mid - c) / c:.2%})"
             if not ok:
                 bad.append(t)
         else:
-            xcheck = "no candlestick cross-check"
+            xcheck = "no candlestick cross-check" if not c else "no regular feed to cross-check"
         print(f"{t:6} {label:11} ${mid / 1e18:>10.4f} mid_age={now - r['last_seen']:>8.0f}s{sp_s}  {xcheck}")
         out[t] = str(mid)
     json.dump(out, open(a.out, "w"), indent=1)
