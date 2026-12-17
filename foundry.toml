@@ -61,6 +61,7 @@ remappings = [
 [profile.arb-lending]
 script = "script-lending"
 test = "test-arb"
+fs_permissions = [{ access = "read", path = "./deployments" }]
 cache_path = "cache/arb-lending"
 out = "out/arb-lending"
 remappings = [

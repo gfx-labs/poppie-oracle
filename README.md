@@ -168,6 +168,8 @@ deployments should use a Foundry keystore (`cast wallet import`,
 `--account`), a hardware signer (`--ledger`, `--trezor`), or a
 KMS-backed signer instead. See the script NatSpec for context.
 
+Arbitrum instance C: `FOUNDRY_PROFILE=arb-lending forge script script-lending/CheckConfig.s.sol --rpc-url $RPC` diffs `deployments/arbitrum-c.json` (or `MANIFEST=`) against the chain, view calls only; it prints `DIFF` and `UNSET` lines and reverts on a DIFF (or on an UNSET with `STRICT=1`). Takes about 6 minutes (1,200 RPC calls).
+
 ## Static analysis & external review
 
 Analyzed with Slither, Aderyn, Mythril, and Solhint. Zero high or medium

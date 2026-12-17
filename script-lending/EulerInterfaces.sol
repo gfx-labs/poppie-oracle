@@ -80,6 +80,17 @@ interface IEVault {
     function caps() external view returns (uint16 supplyCap, uint16 borrowCap);
     function oracle() external view returns (address);
     function unitOfAccount() external view returns (address);
+    function interestFee() external view returns (uint16);
+    function interestRateModel() external view returns (address);
+    function maxLiquidationDiscount() external view returns (uint16);
+    function liquidationCoolOffTime() external view returns (uint16);
+}
+
+interface IKinkIRM {
+    function baseRate() external view returns (uint256);
+    function slope1() external view returns (uint256);
+    function slope2() external view returns (uint256);
+    function kink() external view returns (uint32);
 }
 
 /// @dev EVK AmountCap: 16 bits = mantissa (10 bits) << 6 | exponent (6 bits);
