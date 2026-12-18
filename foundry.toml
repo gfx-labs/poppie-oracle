@@ -51,13 +51,13 @@ remappings = [
     "@solady/=lib/euler-price-oracle/lib/solady/src/",
 ]
 
-# ── Arbitrum test instance: lending stack + fork rehearsal ─────────────────
-# script/arbitrum/ (oracle deploy, listing) builds under the default profile so
-# it deploys the audited bytecode. The Euler lending stack script needs the
-# euler-price-oracle remappings, so it lives in script-lending/ with its fork
-# rehearsal in test-arb/ (shanghai, like the audited build):
-#   FOUNDRY_PROFILE=arb-lending forge test            # needs ALCHEMY_API_KEY or ARB_RPC
-#   FOUNDRY_PROFILE=arb-lending forge script script-lending/DeployLendingArb.s.sol ...
+# ── Arbitrum instance C: lending stack, listing, config check ──────────────
+# script/arbitrum/DeployOracleArb.s.sol builds under the default profile so it
+# deploys the audited bytecode. The scripts that need the euler-price-oracle
+# remappings (DeployV2Arb, ListRealityArb, CheckConfig) live in script-lending/,
+# with the no-RPC tests in test-arb/ (shanghai, like the audited build):
+#   FOUNDRY_PROFILE=arb-lending forge test
+#   FOUNDRY_PROFILE=arb-lending forge script script-lending/CheckConfig.s.sol --rpc-url $RPC
 [profile.arb-lending]
 script = "script-lending"
 test = "test-arb"
@@ -72,10 +72,10 @@ remappings = [
     "@solady/=lib/euler-price-oracle/lib/solady/src/",
 ]
 
-# ── Peripheral contracts P1–P5 (src/peripheral) ────────────────────────────
+# ── Peripheral contracts (src/peripheral: P1 HubGuard, parked P2, pq) ───────
 # Tests live outside `test/` so `forge test` never compiles them. Kept on the
-# audited settings (shanghai) so tests run the production bytecode. EVK is not
-# in the repo yet (deferred phase E). Needs the nested libs once (see eval):
+# audited settings (shanghai) so tests run the production bytecode. Needs the
+# nested libs once (see eval):
 #   FOUNDRY_PROFILE=peripheral forge test
 [profile.peripheral]
 test = "test-peripheral"

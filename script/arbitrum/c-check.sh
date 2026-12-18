@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# POP-98: the checklist every configuration stage of test instance C must pass (stages: c-stage-lib.sh).
-# The stage is read from the chain (S0: P2 on the escrows, fee 50 bps; S1: stock skim block, fee 0).
-#   K   hook configs and P1's hub config match the stage
+# POP-98: the checklist test instance C must pass at stage S1, the launch configuration (c-stage-lib.sh).
+#   K   fast pre-check, a few reads: hub hook, the rAAPL escrow hook, P1's hub config (the full diff is CheckConfig, at the end)
 #   U   user cycle: supply USDC, escrow rAAPL into sub-account 1, borrow (with the fee leg only if P1 charges one)
-#   N   expected reverts: borrow(max) AllCash; skim SkimDisabled (S0) or E_OperationDisabled (S1);
-#       S0: a borrow without the fee leg reverts FeeShort; S1: it succeeds
+#   N   expected reverts: borrow(max) AllCash; skim E_OperationDisabled; with a P1 fee, a borrow without the fee leg reverts FeeShort
 #   G   P1 guardian pause: borrow reverts Paused, repay passes; unpause
 #   L   liquidation and seizure, in one atomic EVC batch: cut rAAPL's LTV to CUT_BORROW/CUT_LIQ (ramp 0), the dev wallet's
 #       main account liquidates sub-account 1, takes over and repays the debt, restores the band's LTVs from the manifest
 #       (rAAPL's collateral entry -> bands.<band>); return the seized shares
-#   E   unwind: repay, disable the controller, redeem escrow and hub shares; end state clean
+#   E   unwind: repay, disable the controller, redeem escrow and hub shares; CheckConfig on the manifest: the end state is the manifest
 # Usage:
 #   MODE=fork script/arbitrum/c-check.sh                     anvil fork (default)
 #   MODE=fork FORK_RPC=http://127.0.0.1:8550 script/arbitrum/c-check.sh
@@ -18,7 +16,7 @@
 # Env: SUPPLY (USDC 6dp, default 2000000), BORROW (default 500000)
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-MODE=${MODE:-fork} LOGS=${LOGS:-/tmp/opencode/c-check-$MODE}
+MODE=${MODE:-fork} LOGS=${LOGS:-${TMPDIR:-/tmp}/poppie/c-check-$MODE}
 source script/arbitrum/lib.sh
 source script/arbitrum/c-stage-lib.sh
 chain_init
@@ -38,12 +36,9 @@ else cast rpc anvil_setBalance $W 0xDE0B6B3A7640000 --rpc-url $R >/dev/null; fi
 bal() { c "$1" 'balanceOf(address)(uint256)' "$2"; }
 SC=K
 
-log "K. stage"
-stage_read
-[ "$CUR_STAGE" != mixed ] || { echo "escrows are in a mixed state: run c-stage.sh first"; exit 1; }
-STAGE=$CUR_STAGE
-stage_assert "$STAGE" --cached
-INSTANCE="C/$STAGE"
+log "K. pre-check"
+STAGE=S1 INSTANCE=C/S1
+stage_assert $STAGE
 FEE=$(( P1_FEE == 0 ? 0 : (BORROW * P1_FEE + 9999) / 10000 ))
 [ "$(c $HUB 'debtOf(address)(uint256)' $S1)" = 0 ] && [ "$(c $HUB 'debtOf(address)(uint256)' $W)" = 0 ] || { echo "sub-account 1 or the dev wallet already has debt: clean up first"; exit 1; }
 echo "  checklist for $STAGE: borrow $BORROW, fee $FEE; rAAPL escrow $E_RAAPL"
@@ -57,8 +52,7 @@ send U3 "approve rAAPL" $RAAPL 'approve(address,uint256)' $E_RAAPL $b
 send U4 "rAAPL escrow.deposit -> sub-account 1" $E_RAAPL 'deposit(uint256,address)' $b $S1
 
 log "N. expected reverts"
-if [ "$STAGE" = S0 ]; then expect_revert N1 "skim on a Reality escrow (P2)" 'SkimDisabled()' $E_RAAPL 'skim(uint256,address)' 1 $W
-else expect_revert N1 "skim on a Reality escrow (stock skim block)" 'E_OperationDisabled()' $E_RAAPL 'skim(uint256,address)' 1 $W; fi
+expect_revert N1 "skim on a Reality escrow (stock skim block)" 'E_OperationDisabled()' $E_RAAPL 'skim(uint256,address)' 1 $W
 EN=("$(item $EVC $ZERO "$(cast calldata 'enableCollateral(address,address)' $S1 $E_RAAPL)")"
     "$(item $EVC $ZERO "$(cast calldata 'enableController(address,address)' $S1 $HUB)")")
 B=$(item $HUB $S1 "$(cast calldata 'borrow(uint256,address)' $BORROW $W)")
@@ -124,6 +118,6 @@ send E3 "redeem sub-account 1 escrow shares -> dev wallet" $EVC "$BATCH_SIG" \
 send E4 "hub.redeem all" $HUB 'redeem(uint256,address,address)' "$(bal $HUB $W)" $W $W
 [ "$(c $HUB 'debtOf(address)(uint256)' $S1)" = 0 ] && [ "$(c $HUB 'debtOf(address)(uint256)' $W)" = 0 ] || { echo "NOT CLEAN: debt left"; exit 1; }
 [ "$(c $HUB 'LTVBorrow(address)(uint16)' $E_RAAPL)" = $LTV_BORROW ] && [ "$(c $HUB 'LTVLiquidation(address)(uint16)' $E_RAAPL)" = $LTV_LIQ ] || { echo "NOT CLEAN: rAAPL LTV not restored"; exit 1; }
-stage_assert "$STAGE" >/dev/null
-note E5 "end state" "clean: no debt, LTV $LTV_BORROW/$LTV_LIQ, P1 not paused, stage $STAGE; dev wallet USDC $(bal $USDC $W) rAAPL $(bal $RAAPL $W)"
+check_config "${C_JSON:-$MANIFEST_C}"
+note E5 "end state" "clean: no debt, LTV $LTV_BORROW/$LTV_LIQ, CheckConfig DIFF 0, stage $STAGE; dev wallet USDC $(bal $USDC $W) rAAPL $(bal $RAAPL $W)"
 echo; echo "checklist passed for stage $STAGE ($LOGS/results.tsv)"

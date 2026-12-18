@@ -18,7 +18,7 @@
     "devSub2": "0x3Cb68A6762041aa05e762814A8791ca9d98e79a2",
     "okuAgent": "0x644950c41beb265ecbb3c093f83f7f5303e6f500",
     "devSub3": "0x3cB68A6762041Aa05E762814a8791CA9d98E79a3",
-    "ronin": "0x098B716B8Aaf21512996dC57EB0615e2383E2f96"
+    "testUser": "0x098B716B8Aaf21512996dC57EB0615e2383E2f96"
   },
   "external": {
     "evc": "0x6302ef0F34100CDDFb5489fbcB6eE1AA95CD1066",
@@ -96,15 +96,6 @@
     }
   },
   "stages": {
-    "S0": {
-      "hubHookOps": 20579,
-      "p1FeeBps": 50,
-      "escrowHook": {
-        "target": "0x8EBB38F46526b8F85EB617fE67bB4Aa4172CC75b",
-        "ops": 63
-      },
-      "originationFeeReceiver": "0x644950c41beB265Ecbb3c093f83F7F5303E6f500"
-    },
     "S1": {
       "hubHookOps": 20579,
       "p1FeeBps": 0,

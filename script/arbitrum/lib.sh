@@ -1,7 +1,9 @@
 # Shared helpers for the Arbitrum test-instance runners. Source after setting MODE (fork|live) and LOGS.
 #   chain_init            start anvil (fork) or select live; sets R, SIGN, FSIGN
-#   load_instance A|B|C   instance addresses: A|B from deployments/archive/arbitrum-ab.json, C from deployments/arbitrum-c.json ($C_JSON)
+#   load_instance C       instance addresses from deployments/arbitrum-c.json ($C_JSON)
 #   check_config MANIFEST                    CheckConfig.s.sol: diff MANIFEST (under ./deployments) against the chain at $R; fails on DIFF
+#                                            CHECK_BLOCK=n pins the fork block: a rerun at the same block is served from forge's RPC cache
+#                                            --offline: no Sourcify lookups for the trace (they were ~90% of the run time); the RPC is still used
 #   send STEP DESC to sig args...            send a tx; record hash; stop on revert
 #   expect_revert STEP DESC ERRSIG to sig... eth_call must revert with ERRSIG
 #   expect_ok STEP DESC to sig args...       eth_call must succeed
@@ -16,9 +18,8 @@ eval "$(python3 - <<'EOF'
 import json
 m = json.load(open("deployments/arbitrum-c.json")); a, e = m["accounts"], m["external"]
 print(" ".join(f"{k}={v}" for k, v in dict(
-    W=a["devWallet"], S1=a["devSub1"], S2=a["devSub2"], S3=a["devSub3"], AGENT=a["okuAgent"], RONIN=a["ronin"],
-    EVC=e["evc"], USDC=e["usdc"], USD=e["usd"], WRAP=e["aaplxWrapperV2"], TOKEN=e["aaplxToken"], RAAPL=e["rAAPL"],
-    BACKED_EOA=e["backedEoa"]).items()))
+    W=a["devWallet"], S1=a["devSub1"], S2=a["devSub2"], S3=a["devSub3"], AGENT=a["okuAgent"], TEST_USER=a["testUser"],
+    EVC=e["evc"], USDC=e["usdc"], USD=e["usd"], RAAPL=e["rAAPL"]).items()))
 EOF
 )"
 ZERO=0x0000000000000000000000000000000000000000
@@ -48,24 +49,13 @@ chain_init() {
 
 load_instance() {
   INSTANCE=$1
-  eval "$(python3 - "$1" <<'EOF'
-import json, os, sys
-if sys.argv[1] == "C":  # the manifest; fork deployments: deploy-c.sh's instance-c.json (same shape)
-    m = json.load(open(os.environ.get("C_JSON") or "deployments/arbitrum-c.json"))
-    h = m["hubs"][0]
-    e = {x["symbol"]: x["escrow"] for x in h["collateral"]}
-    out = dict(ORACLE=m["oracle"]["address"], ADAPTER=m["oracle"]["adapter"], ROUTER=m["router"], HUB=h["address"],
-               E_AAPL=e.get("AAPLx", ""), E_RAAPL=e.get("rAAPL", ""), ESCROWS="'" + " ".join(e.values()) + "'",
-               P1=m["p1"]["address"], P2=m["p2"]["address"], P3="", P4="", P5="")
-else:
-    i = json.load(open("deployments/archive/arbitrum-ab.json"))["instances"][{"A": "A-zeroContract", "B": "B-peripheral"}[sys.argv[1]]]
-    e = i["escrows"]
-    out = dict(ORACLE=i["oracle"], ADAPTER=i["adapter"], ROUTER=i["router"], HUB=i["hub"],
-               E_AAPL=e.get("aaplxWrapperV2") or e.get("AAPLx", ""), E_RAAPL=e.get("rAAPL", ""),
-               ESCROWS="'" + " ".join(e.values()) + "'")
-    for n, f in (("P1", "P1_HubGuard"), ("P2", "P2_EscrowGuard"), ("P3", "P3_OracleAdminGuard"),
-                 ("P4", "P4_KeeperForwarder"), ("P5", "P5_RouterGovernor")):
-        out[n] = i.get(f, "")
+  eval "$(python3 <<'EOF'
+import json, os
+m = json.load(open(os.environ.get("C_JSON") or "deployments/arbitrum-c.json"))  # fork deployments: deploy-c.sh's instance manifest
+h = m["hubs"][0]
+e = {x["symbol"]: x["escrow"] for x in h["collateral"]}
+out = dict(ORACLE=m["oracle"]["address"], ADAPTER=m["oracle"]["adapter"], ROUTER=m["router"], HUB=h["address"],
+           E_RAAPL=e.get("rAAPL", ""), ESCROWS="'" + " ".join(e.values()) + "'", P1=m["p1"]["address"])
 print(" ".join(f"{a}={b}" for a, b in out.items()))
 EOF
 )"
@@ -73,7 +63,7 @@ EOF
 
 check_config() {
   local out rc=0
-  out=$(MANIFEST=$1 FOUNDRY_PROFILE=arb-lending forge script script-lending/CheckConfig.s.sol --rpc-url "$R" 2>&1) || rc=$?
+  out=$(MANIFEST=$1 FOUNDRY_PROFILE=arb-lending forge script script-lending/CheckConfig.s.sol --rpc-url "$R" --offline ${CHECK_BLOCK:+--fork-block-number "$CHECK_BLOCK"} 2>&1) || rc=$?
   { grep -E '^ *(DIFF|UNSET|CHECKED)' <<<"$out" || true; } | sed 's/^ *//' | tee "$LOGS/checkconfig.txt"
   [ $rc = 0 ] || { echo "CheckConfig failed on $1"; grep -E '^Error' <<<"$out" | sed -E 's#https?://[^ ]*#<url>#g' | head -3; return 1; }
 }

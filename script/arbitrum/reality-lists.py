@@ -91,16 +91,14 @@ def record(a):
         if a.keeper:
             inst["roles"]["oracleKeeper"] = a.keeper
         where = {"usdcUsdOracle": (inst, "usdcUsdOracle"), "router": (inst, "router"), "irm": (inst["irm"], "address"),
-                 "hub": (inst["hubs"][0], "address"), "P1_HubGuard": (inst["p1"], "address"), "P2_EscrowGuard": (inst["p2"], "address")}
-        old_p2 = inst["p2"]["address"]
+                 "hub": (inst["hubs"][0], "address"), "P1_HubGuard": (inst["p1"], "address")}
+        if "p2" in inst:
+            where["P2_EscrowGuard"] = (inst["p2"], "address")
         for line in open(a.new):
             p = line.split()
             if p and p[0] == "ADDR" and p[1] in where:
                 d, k = where[p[1]]
                 d[k] = p[2]
-        for h in (inst["hubs"][0], *inst["stages"].values()):  # P2 is the escrow hook target in S0
-            if (h["escrowHook"]["target"] or "").lower() == old_p2.lower():
-                h["escrowHook"]["target"] = inst["p2"]["address"]
         backed = []
     else:
         backed = [dict(x, retired=x.get("retired") or f"{today}: Reality only (POP-98); caps 0, oracle asset paused")

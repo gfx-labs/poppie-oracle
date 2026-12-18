@@ -14,9 +14,9 @@ import {EscrowGuard} from "../src/peripheral/capability/EscrowGuard.sol";
 /// @notice Arbitrum TEST instance C (POP-101): the v2 design around a freshly deployed audited oracle + adapter
 /// (deploy those first with script/arbitrum/DeployOracleArb.s.sol: admin = broadcaster, KEEPER = the keeper key).
 ///
-/// Design: stock Euler; P1 HubGuard on the USDC hub and P2 EscrowGuard on every escrow (current role-based code);
-/// no P3-P5 (D19), so the broadcaster keeps the oracle admin and router governor roles and the keeper key holds the
-/// oracle keeper slot directly. Skim is blocked on every escrow (RE-9).
+/// Design: stock Euler; P1 HubGuard on the USDC hub; P2 EscrowGuard is deployed only if the manifest has a `p2` block
+/// (parked: never hooked). No P3-P5 (D19), so the broadcaster keeps the oracle admin and router governor roles and the keeper
+/// key holds the oracle keeper slot directly. Skim is blocked on every escrow by the stock hook config (RE-9).
 ///
 /// This script deploys the lending stack and the guards only. Collateral is listed per issuer afterwards
 /// (Reality only, POP-98: script-lending/ListRealityArb.s.sol, run by script/arbitrum/deploy-c.sh).
@@ -79,24 +79,29 @@ contract DeployV2Arb is Script {
                 ArbAddresses.EVC, ArbAddresses.EVAULT_FACTORY, ArbAddresses.CHAINALYSIS, _u("p1.maxFeeBps"), _u("p1.maxPauseSec"), w
             )
         );
-        p2 = address(
-            new EscrowGuard(
-                ArbAddresses.EVC,
-                ArbAddresses.EVAULT_FACTORY,
-                ArbAddresses.CHAINALYSIS,
-                _u("p2.maxWindowSec"),
-                _u("p2.maxWindowsPerDay"),
-                _u("p2.maxPauseSec"),
-                w
-            )
-        );
+        bool withP2 = vm.keyExistsJson(j, ".p2");
+        if (withP2) {
+            p2 = address(
+                new EscrowGuard(
+                    ArbAddresses.EVC,
+                    ArbAddresses.EVAULT_FACTORY,
+                    ArbAddresses.CHAINALYSIS,
+                    _u("p2.maxWindowSec"),
+                    _u("p2.maxWindowsPerDay"),
+                    _u("p2.maxPauseSec"),
+                    w
+                )
+            );
+        }
         HubGuard g1 = HubGuard(p1);
         g1.grantRole(g1.GUARDIAN_ROLE(), w);
         g1.grantRole(g1.DENYLISTER_ROLE(), w);
-        EscrowGuard g2 = EscrowGuard(p2);
-        g2.grantRole(g2.GUARDIAN_ROLE(), w);
-        g2.grantRole(g2.SCHEDULER_ROLE(), w);
-        g2.grantRole(g2.DENYLISTER_ROLE(), w);
+        if (withP2) {
+            EscrowGuard g2 = EscrowGuard(p2);
+            g2.grantRole(g2.GUARDIAN_ROLE(), w);
+            g2.grantRole(g2.SCHEDULER_ROLE(), w);
+            g2.grantRole(g2.DENYLISTER_ROLE(), w);
+        }
         // configure first, then hook (setting the hook also enables every un-hooked operation)
         g1.setHub(
             hub,
@@ -132,6 +137,6 @@ contract DeployV2Arb is Script {
         console.log("ADDR irm", irm);
         console.log("ADDR hub", hub);
         console.log("ADDR P1_HubGuard", p1);
-        console.log("ADDR P2_EscrowGuard", p2);
+        if (p2 != address(0)) console.log("ADDR P2_EscrowGuard", p2);
     }
 }

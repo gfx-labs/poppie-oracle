@@ -19,7 +19,7 @@
 # Gas: about 9 transactions per new name (~600 for 68 names); check the dev wallet's ETH first.
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-MODE=${MODE:-fork} LOGS=${LOGS:-/tmp/opencode/c-reality-$MODE}
+MODE=${MODE:-fork} LOGS=${LOGS:-${TMPDIR:-/tmp}/poppie/c-reality-$MODE}
 source script/arbitrum/lib.sh
 chain_init
 load_instance C
@@ -54,7 +54,7 @@ if [ -z "${PRICES_FILE:-}" ]; then PRICES_FILE=$LOGS/prices.json; python3 script
 log "3. list Reality assets"
 python3 script/arbitrum/reality-lists.py --prices "$PRICES_FILE" ${C_JSON:+--instance "$C_JSON"} >"$LOGS/lists.env"
 source "$LOGS/lists.env"
-out=$(ASSETS=$ASSETS ESCROWS=$ESCROWS PRICES18=$PRICES18 ORACLE=$ORACLE ADAPTER=$ADAPTER ROUTER=$ROUTER HUB=$HUB P2=$P2 \
+out=$(ASSETS=$ASSETS ESCROWS=$ESCROWS PRICES18=$PRICES18 ORACLE=$ORACLE ADAPTER=$ADAPTER ROUTER=$ROUTER HUB=$HUB \
   MANIFEST=${C_JSON:-$MANIFEST_C} FOUNDRY_PROFILE=arb-lending forge script script-lending/ListRealityArb.s.sol --rpc-url "$R" "${FSIGN[@]}" \
   --broadcast --slow 2>&1) || { echo "$out" | tail -40; exit 1; }
 grep -E '^ +ESCROW' <<<"$out" | sed 's/^ *//' >"$LOGS/escrows.txt"

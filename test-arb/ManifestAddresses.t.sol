@@ -16,11 +16,8 @@ contract ManifestAddressesTest is Test {
         _eq(j, "usd", ArbAddresses.USD);
         _eq(j, "chainalysisSanctions", ArbAddresses.CHAINALYSIS);
         _eq(j, "sequencerUptimeFeed", ArbAddresses.SEQUENCER_UPTIME_FEED);
-        _eq(j, "aaplxToken", ArbAddresses.AAPLX_TOKEN);
-        _eq(j, "aaplxWrapperV2", ArbAddresses.AAPLX_WRAPPER);
         _eq(j, "rAAPL", ArbAddresses.RAAPL);
         _eq(j, "rAAPLUsdcUniV3Pool", ArbAddresses.RAAPL_USDC_UNIV3_POOL);
-        _eq(j, "backedEoa", ArbAddresses.BACKED_EOA);
     }
 
     function _eq(string memory j, string memory key, address want) internal pure {

@@ -14,6 +14,8 @@ import {EscrowGuard} from "../src/peripheral/capability/EscrowGuard.sol";
 ///   FOUNDRY_PROFILE=arb-lending [MANIFEST=deployments/arbitrum-c.json] [STRICT=1] forge script script-lending/CheckConfig.s.sol --rpc-url $RPC
 /// Prints `DIFF name expected=x actual=y` and `UNSET name` (null in the manifest), then `CHECKED n DIFF d UNSET u`;
 /// reverts if d > 0, or if STRICT and u > 0. A collateral `capTokens` overrides the hub's `escrowCapTokens` for that name.
+/// P2 is checked only if the manifest has a `p2` block. A manifest whose deployed addresses are still null (status planned)
+/// reports them UNSET and stops after the chain id.
 contract CheckConfig is Script {
     uint256 internal constant ZERO_CAP = 1; // AmountCap raw 1 decodes to 0 (raw 0 means "no cap")
     uint32 internal constant OP_REPAY_OR_LIQUIDATE = 128 | 2048;
@@ -27,6 +29,7 @@ contract CheckConfig is Script {
     EulerRouter internal r;
     HubGuard internal g1;
     EscrowGuard internal g2;
+    bool internal hasP2;
     IGenericFactory internal factory;
     address internal usd;
     string internal hk; // "hubs[i]"
@@ -35,15 +38,20 @@ contract CheckConfig is Script {
 
     function run() external {
         j = vm.readFile(vm.envOr("MANIFEST", string("deployments/arbitrum-c.json")));
+        hasP2 = vm.keyExistsJson(j, _k("p2"));
+        _u("chainId", "chainId", 1, block.chainid);
+        if (!_deployed()) {
+            _end();
+            return;
+        }
         o = IPoppieEulerOracle(_addr("oracle.address"));
         ad = PoppieEulerAdapter(_addr("oracle.adapter"));
         r = EulerRouter(_addr("router"));
         g1 = HubGuard(_addr("p1.address"));
-        g2 = EscrowGuard(_addr("p2.address"));
+        if (hasP2) g2 = EscrowGuard(_addr("p2.address"));
         factory = IGenericFactory(_addr("external.eVaultFactory"));
         usd = _addr("external.usd");
 
-        _u("chainId", "chainId", 1, block.chainid);
         _codes();
         if (d > 0) _end();
         _core();
@@ -51,9 +59,24 @@ contract CheckConfig is Script {
         _end();
     }
 
+    function _keys() internal pure returns (string[6] memory) {
+        return ["oracle.address", "oracle.adapter", "router", "usdcUsdOracle", "irm.address", "p1.address"];
+    }
+
+    function _deployed() internal returns (bool ok) {
+        string[6] memory ks = _keys();
+        ok = true;
+        for (uint256 i; i < ks.length; ++i) ok = _set(ks[i]) && ok;
+        if (hasP2) ok = _set("p2.address") && ok;
+        for (uint256 i; vm.keyExistsJson(j, _k(string.concat("hubs[", vm.toString(i), "]"))); ++i) {
+            ok = _set(string.concat("hubs[", vm.toString(i), "].address")) && ok;
+        }
+    }
+
     function _codes() internal {
-        string[7] memory ks = ["oracle.address", "oracle.adapter", "router", "usdcUsdOracle", "irm.address", "p1.address", "p2.address"];
+        string[6] memory ks = _keys();
         for (uint256 i; i < ks.length; ++i) _eqB(string.concat(ks[i], " has code"), true, _addr(ks[i]).code.length != 0);
+        if (hasP2) _eqB("p2.address has code", true, _addr("p2.address").code.length != 0);
         for (uint256 i; vm.keyExistsJson(j, _k(string.concat("hubs[", vm.toString(i), "]"))); ++i) {
             string memory h = string.concat("hubs[", vm.toString(i), "]");
             _eqB(string.concat(h, " has code"), true, _addr(string.concat(h, ".address")).code.length != 0);
@@ -90,6 +113,10 @@ contract CheckConfig is Script {
         _role("P1", IAccessControl(address(g1)), "DEFAULT_ADMIN_ROLE", g1.DEFAULT_ADMIN_ROLE());
         _role("P1", IAccessControl(address(g1)), "GUARDIAN_ROLE", g1.GUARDIAN_ROLE());
         _role("P1", IAccessControl(address(g1)), "DENYLISTER_ROLE", g1.DENYLISTER_ROLE());
+        if (hasP2) _p2();
+    }
+
+    function _p2() internal {
         _u("p2.maxWindowLen", "p2.maxWindowSec", 1, g2.maxWindowLen());
         _u("p2.maxPerDay", "p2.maxWindowsPerDay", 1, g2.maxPerDay());
         _u("p2.maxPauseDuration", "p2.maxPauseSec", 1, g2.maxPauseDuration());
@@ -223,6 +250,11 @@ contract CheckConfig is Script {
 
     function _eqB(string memory name, bool want, bool got) internal {
         _eq(name, vm.toString(want), vm.toString(got));
+    }
+
+    function _set(string memory key) internal returns (bool ok) {
+        ok = _has(key);
+        if (!ok) _unset(key);
     }
 
     function _unset(string memory name) internal {

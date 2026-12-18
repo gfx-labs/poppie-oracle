@@ -1,13 +1,47 @@
 # Poppie Euler Oracle
 
 Custom oracle contracts for the Poppie x Euler V2 lending market (tokenized
-US equities as collateral, USDT borrowable).
+US equities as collateral).
 
-Planning for Poppie v2 on Arbitrum (the design, decided as D19, amended
-2026-12-10: launch with the P1 hub guard only, once audited; P2 parked; P3–P5
-not planned; issuer research; evaluation evidence; Arbitrum test instances) is in [`docs/`](docs/README.md); start with `docs/Overview.md`.
+## v2 (Arbitrum)
 
-## Deployments
+Production contracts plus reference scripts for the v2 market on Arbitrum One: stock Euler V2 around the audited
+oracle and adapter. The design (D19, amended 2026-12-10: launch with the P1 hub guard only, once audited; P2 parked),
+issuer research, evaluation evidence and the runbooks are in [`docs/`](docs/README.md); start with `docs/Overview.md`.
+
+- `src/` holds the audited oracle and adapter (unchanged from v1) and `src/peripheral/`: P1 `HubGuard` (the launch
+  guard), P2 `EscrowGuard` (parked) and `pq/` (post-quantum keeper account, not in the launch set).
+- Foundry profiles (`FOUNDRY_PROFILE=<name> forge test`):
+
+  | Profile | Contents |
+  |---|---|
+  | `peripheral` | `test-peripheral/`: P1, P2 and pq tests. The `fork/` tests pin an Arbitrum block and need an archive node (`ALCHEMY_API_KEY` in `.env`, or `ARB_RPC`); run the rest with `--no-match-path 'test-peripheral/fork/*'` |
+  | `arb-lending` | `script-lending/` (`DeployV2Arb`, `ListRealityArb`, `CheckConfig`) and the no-RPC tests in `test-arb/` |
+  | `eval` | `eval/`: the evidence behind `docs/evaluation/Contracts.md` (`eval-oracle` runs the oracle part only) |
+
+- Manifests: `deployments/arbitrum-c.json` is the expected state of the live test instance C;
+  `deployments/arbitrum-prod.json` is the planned production deployment (`status: planned`, `null` = undecided).
+  `python3 script/arbitrum/manifest.py validate FILE` checks a manifest; `manifest.py get FILE hubs.0.address` prints one value.
+- `script/arbitrum/deploy-c.sh` deploys instance C from the manifest (oracle, adapter, lending stack, Reality listing) and ends
+  with `CheckConfig`: `MODE=fork` (default) runs on a local anvil fork of Arbitrum One; `MODE=live` writes on-chain (human-only).
+  `c-check.sh` runs the user-cycle, pause and liquidation checklist on C. Both need `ALCHEMY_API_KEY` in `.env`.
+- `CheckConfig` diffs a manifest against the chain with view calls only (a manifest with a `p2` block also gets the P2 checks):
+
+  ```bash
+  FOUNDRY_PROFILE=arb-lending [MANIFEST=deployments/arbitrum-prod.json] [STRICT=1] \
+    forge script script-lending/CheckConfig.s.sol --rpc-url $RPC
+  ```
+
+  It prints `DIFF` and `UNSET` lines and reverts on a DIFF (or on an UNSET with `STRICT=1`). Null deployed addresses in a
+  planned manifest are reported UNSET. A full run takes minutes (about 1,700 RPC calls); `CHECK_BLOCK=<n>` in
+  `script/arbitrum/lib.sh` `check_config` pins the fork block so a rerun is served from forge's RPC cache.
+
+## BSC v1
+
+The audited BSC deployment (tag `v1-bsc`; USDT borrowable); everything below describes it. The BSC scripts under `script/*.s.sol` are
+unchanged from that tag.
+
+### Deployments
 
 | Network | Contract | Address |
 |---------|----------|---------|
@@ -26,7 +60,7 @@ Dev deployment parameters:
 
 Both contracts verified on BSCScan and Sourcify.
 
-## Contracts
+### Contracts
 
 | Contract | File | Purpose |
 |---|---|---|
@@ -35,7 +69,7 @@ Both contracts verified on BSCScan and Sourcify.
 | `IPoppieEulerOracle` | `src/interfaces/IPoppieEulerOracle.sol` | Oracle interface |
 | `IPriceOracle` | `src/vendor/IPriceOracle.sol` | Vendored Euler interface ([source](https://github.com/euler-xyz/euler-price-oracle/blob/abfbfc9/src/interfaces/IPriceOracle.sol)) |
 
-## Architecture
+### Architecture
 
 ```
  keeper (off-chain)                  Euler EVK vault
@@ -51,7 +85,7 @@ Both contracts verified on BSCScan and Sourcify.
    - admin / keeper roles (two-step admin transfer)
 ```
 
-### Price guards
+#### Price guards
 
 Two guards bound what the keeper can push:
 
@@ -71,7 +105,7 @@ is configurable at two levels:
   names and loosen it on assets with legitimate update gaps without
   affecting other assets.
 
-### Per-asset pause
+#### Per-asset pause
 
 The keeper (or admin) can call `pauseAssets` to immediately freeze
 specific assets — `getPrice` reverts with `AssetIsPaused` and
@@ -95,14 +129,14 @@ guards rather than just an admin force-write. There is no separate
 recovery to keeper availability, which is the accepted operational
 trade-off.
 
-### Recovery
+#### Recovery
 
 When a legitimate price move exceeds either guard, admin calls
 `adminSetPrice` to inject the post-move price (bypassing both guards,
 resetting the anchor) and unfreeze in one tx. `adminSetPrice` works on
 paused assets so admin can set the recovery price before unpausing.
 
-### Adapter
+#### Adapter
 
 **PoppieEulerAdapter** implements Euler's `IPriceOracle` (ERC-7726).
 Bases must be registered with explicit decimals. The conversion exponent
@@ -122,7 +156,7 @@ configured on the master oracle first (catches typos / missed
 the token's own `decimals()` when present. Tokens that don't implement
 `decimals()` are still accepted with the admin-supplied value.
 
-## Dependencies
+### Dependencies
 
 | Dependency | Version | Usage |
 |---|---|---|
@@ -130,7 +164,7 @@ the token's own `decimals()` when present. Tokens that don't implement
 | `openzeppelin-contracts` | v5.6.1 | `Math.mulDiv` only (submodule) |
 | `euler-price-oracle` | — | `IPriceOracle` vendored into `src/vendor/`, submodule removed |
 
-## Build & test
+### Build & test
 
 ```bash
 git clone --recurse-submodules <repo-url>
@@ -149,9 +183,7 @@ forge test
 | `PoppieEulerAdapter.symbolic.t.sol` | Symbolic/Halmos: quote math equivalence proofs |
 | `PoppieEuler.review.t.sol` | Review-oriented property tests |
 
-Peripheral contract tests (`src/peripheral/`, v2 work: `capability/` holds P1–P2, `hardening/` holds P3–P5) run with `FOUNDRY_PROFILE=peripheral forge test`. The fork tests pin an Arbitrum block (`test-peripheral/lib/ForkUtil.sol`) and need an archive node. They pick up `ALCHEMY_API_KEY` from the repo's `.env` automatically (forge loads it); `ARB_RPC` overrides it. Without either they fall back to the public RPC, which prunes old state, so they skip.
-
-## Deploy scripts
+### Deploy scripts
 
 ```bash
 # deploy oracle + adapter
@@ -168,9 +200,7 @@ deployments should use a Foundry keystore (`cast wallet import`,
 `--account`), a hardware signer (`--ledger`, `--trezor`), or a
 KMS-backed signer instead. See the script NatSpec for context.
 
-Arbitrum instance C: `FOUNDRY_PROFILE=arb-lending forge script script-lending/CheckConfig.s.sol --rpc-url $RPC` diffs `deployments/arbitrum-c.json` (or `MANIFEST=`) against the chain, view calls only; it prints `DIFF` and `UNSET` lines and reverts on a DIFF (or on an UNSET with `STRICT=1`). Takes about 6 minutes (1,200 RPC calls).
-
-## Static analysis & external review
+### Static analysis & external review
 
 Analyzed with Slither, Aderyn, Mythril, and Solhint. Zero high or medium
 findings from any tool. Remaining lows are accepted design choices

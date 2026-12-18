@@ -52,7 +52,7 @@ All accept `MODE=fork` (default; an anvil fork, nothing sent) or `MODE=live` (hu
 | `script/arbitrum/seed-prices.py` | Reads every feed a name has (each session feed only in its own session) and cross-checks against the Candlestick API; off hours it compares the regular feed's last price with the close |
 | `script/arbitrum/c-reality-only.sh` | Converts C to Reality only and seeds whatever is readable. Idempotent; rerun to seed names as feeds are entitled |
 | `script/arbitrum/c-stage.sh S1 [--check-only]` | Installs stage S1: P1 `setHub` first, then one EVC batch of escrow `setHookConfig`; checks a candidate manifest with `CheckConfig`, then records `stage` in `deployments/arbitrum-c.json`. Idempotent. Live needs `CONFIRM=1` |
-| `script/arbitrum/c-check.sh` | The checklist on rAAPL: user cycle, `AllCash`, no fee leg, skim reverts `E_OperationDisabled`, P1 guardian pause, liquidation by an LTV cut in one atomic batch, unwind and a clean end state. Live needs `CONFIRM=1` |
+| `script/arbitrum/c-check.sh` | The checklist on rAAPL: user cycle, `AllCash`, no fee leg, skim reverts `E_OperationDisabled`, P1 guardian pause, liquidation by an LTV cut in one atomic batch, unwind and a clean end state, then a full `CheckConfig`. Live needs `CONFIRM=1` |
 | `script/arbitrum/verify.sh` | Verify every contract from the deploy broadcasts on Arbiscan |
 | `script/arbitrum/state.sh` | Read-only snapshot of C |
 | `script/arbitrum/reality-api-snapshot.py [--csv OUT]` | Reality's public RFQ per-trade limits and ticker status for the listed names; exits 2 if a listed name is inactive or its RFQ is off. Snapshots in `../issuerResearch/data/reality/` |

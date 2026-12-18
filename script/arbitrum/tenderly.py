@@ -2,8 +2,8 @@
 """Tenderly REST helpers for on-chain analysis (POP-70, 43, 78, 14, 18, 98; docs/arbitrumTest/TenderlyAnalysis.md).
 
 Simulations and bundles only: no VNets here (the Nodes allowance is full; stateful work runs on local anvil forks).
-Credentials: TENDERLY_ACCESS_KEY in .env (personal account getty, project poppie; override with TENDERLY_ACCOUNT /
-TENDERLY_PROJECT). Nothing here signs or broadcasts.
+Credentials, from the environment or .env (all required): TENDERLY_ACCESS_KEY, TENDERLY_ACCOUNT, TENDERLY_PROJECT.
+Nothing here signs or broadcasts.
 
     from tenderly import simulate, bundle, erc20_balance_override, safe_threshold_override
 """
@@ -25,8 +25,8 @@ def env(name, default=""):
     return default
 
 
-ACCOUNT = env("TENDERLY_ACCOUNT", "getty")
-PROJECT = env("TENDERLY_PROJECT", "poppie")
+ACCOUNT = env("TENDERLY_ACCOUNT")
+PROJECT = env("TENDERLY_PROJECT")
 BASE = f"https://api.tenderly.co/api/v1/account/{ACCOUNT}/project/{PROJECT}"
 
 
@@ -36,8 +36,9 @@ class TenderlyError(RuntimeError):
 
 def _post(path, body):
     key = env("TENDERLY_ACCESS_KEY")
-    if not key:
-        raise TenderlyError("TENDERLY_ACCESS_KEY missing (.env)")
+    for name, v in (("TENDERLY_ACCESS_KEY", key), ("TENDERLY_ACCOUNT", ACCOUNT), ("TENDERLY_PROJECT", PROJECT)):
+        if not v:
+            raise TenderlyError(f"{name} missing (environment or .env)")
     req = urllib.request.Request(BASE + path, json.dumps(body).encode(),
                                  {"X-Access-Key": key, "content-type": "application/json"})
     for attempt in range(4):

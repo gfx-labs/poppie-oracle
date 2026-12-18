@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Read-only snapshot of an Arbitrum test instance: dev-wallet and sub-account
+# Read-only snapshot of test instance C: dev-wallet and sub-account
 # balances, escrow shares, hub shares/debt, EVC controllers and collaterals.
-#   script/arbitrum/state.sh A|B|C   (run from the poppieOracle root)
+#   script/arbitrum/state.sh   (run from the poppieOracle root)
 set -euo pipefail
 MODE=live LOGS=${LOGS:-/tmp/poppie-state}
 source script/arbitrum/lib.sh
 R=${RPC:-$LIVE}
-load_instance "$1"
+load_instance C
 fmt() { python3 -c "import sys; print(f'{int(sys.argv[1])/10**int(sys.argv[2]):.6f}')" "$1" "$2"; }
-echo "instance $1  hub $HUB  oracle $ORACLE"
+echo "instance C  hub $HUB  oracle $ORACLE"
 echo "ETH W: $(cast balance $W --rpc-url $R --ether)"
 echo "USDC W: $(fmt $(c $USDC 'balanceOf(address)(uint256)' $W) 6)  rAAPL W: $(fmt $(c $RAAPL 'balanceOf(address)(uint256)' $W) 18)"
 echo "hub: totalAssets $(fmt $(c $HUB 'totalAssets()(uint256)') 6) cash $(fmt $(c $HUB 'cash()(uint256)') 6) borrows $(fmt $(c $HUB 'totalBorrows()(uint256)') 6) supply $(fmt $(c $HUB 'totalSupply()(uint256)') 6)"

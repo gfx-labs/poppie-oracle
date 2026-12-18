@@ -209,7 +209,7 @@ contract EulerForkChecksTest is ForkUtil {
         assertEq(o, 0);
     }
 
-    // ── Escrow skim block: P2 (stage S0) vs the stock hook config (stage S1, the launch configuration, D19
+    // ── Escrow skim block: P2 (parked) vs the stock hook config (the launch configuration, D19
     //    amended 2026-12-10). B4 in part: `setHookConfig(address(0), OP_SKIM)` makes skim revert
     //    E_OperationDisabled with no hook target, and leaves deposit, withdraw and transfer untouched. ──
     bytes4 internal constant E_OPERATION_DISABLED = bytes4(keccak256("E_OperationDisabled()"));
@@ -239,25 +239,25 @@ contract EulerForkChecksTest is ForkUtil {
         e.skim(1e6, address(this));
     }
 
-    /// @dev c-stage.sh S0 -> S1 on one escrow: P2 (ops 63, skim disabled) is replaced by the stock skim block.
+    /// @dev One escrow: P2 (ops 63, skim disabled) is replaced by the stock skim block.
     ///      P2's storage stays (inert, no longer called); the reverse swap restores the P2 behaviour.
     function test_fork_p2ToStockSkimBlock_andBack() public {
         IEscrowSubset e = _escrow();
         EscrowGuard p2 = new EscrowGuard(EVC, EVAULT_FACTORY, CHAINALYSIS, 1 hours, 3, 1 days, address(this));
         p2.setEscrow(address(e), address(2));
         p2.setSkimDisabled(address(e), true);
-        e.setHookConfig(address(p2), 63); // S0
+        e.setHookConfig(address(p2), 63); // P2
         _plainOps(e);
         vm.expectRevert(EscrowSkimBlock.SkimDisabled.selector);
         e.skim(1e6, address(this));
 
-        e.setHookConfig(address(0), EVKOps.OP_SKIM); // S1
+        e.setHookConfig(address(0), EVKOps.OP_SKIM); // stock skim block
         _plainOps(e);
         vm.expectRevert(E_OPERATION_DISABLED);
         e.skim(1e6, address(this));
         assertTrue(p2.skimDisabled(address(e)), "P2 storage left in place");
 
-        e.setHookConfig(address(p2), 63); // back to S0
+        e.setHookConfig(address(p2), 63); // back to P2
         vm.expectRevert(EscrowSkimBlock.SkimDisabled.selector);
         e.skim(1e6, address(this));
     }

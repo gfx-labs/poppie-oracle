@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# POP-101/POP-98: deploy Arbitrum test instance C (audited oracle + adapter, stock Euler, P1/P2), Reality only:
+# POP-101/POP-98: deploy Arbitrum test instance C (audited oracle + adapter, stock Euler, P1; P2 only if the manifest has a p2 block), Reality only:
 # every rToken in deployments/arbitrum-reality-assets.json (coverage only). Names without a readable feed are
 # listed unseeded with a closed escrow; rerun script/arbitrum/c-reality-only.sh to seed them later.
 #   MODE=fork (default): anvil fork of Arbitrum One, dev wallet impersonated; nothing is sent to Arbitrum.
@@ -16,7 +16,7 @@
 #         follow-on scripts, printed at the end), live deployments/arbitrum-c.json. The run ends with CheckConfig on it: a DIFF fails.
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-MODE=${MODE:-fork} LOGS=${LOGS:-/tmp/opencode/deploy-c-$MODE}
+MODE=${MODE:-fork} LOGS=${LOGS:-${TMPDIR:-/tmp}/poppie/deploy-c-$MODE}
 source script/arbitrum/lib.sh
 SYS_ENV=../oracleSystem/.env
 if [ -z "${KEEPER:-}" ]; then
@@ -40,18 +40,18 @@ ORACLE=$(grep -oE 'PoppieEulerOracle: +0x[0-9a-fA-F]{40}' <<<"$out" | grep -oE '
 ADAPTER=$(grep -oE 'PoppieEulerAdapter: *0x[0-9a-fA-F]{40}' <<<"$out" | grep -oE '0x[0-9a-fA-F]{40}')
 echo "  oracle $ORACLE  adapter $ADAPTER  keeper $KEEPER"
 
-log "lending stack, P1/P2"
+log "lending stack, guards"
 out=$(ORACLE=$ORACLE ADAPTER=$ADAPTER FOUNDRY_PROFILE=arb-lending forge script \
   script-lending/DeployV2Arb.s.sol --rpc-url "$R" "${FSIGN[@]}" --broadcast --slow 2>&1) || { echo "$out" | tail -40; exit 1; }
 grep -E '^ +ADDR' <<<"$out" | sed 's/^ *//' >"$LOGS/addresses.txt"
 cat "$LOGS/addresses.txt"
 addr() { awk -v k="$1" '$1=="ADDR" && $2==k {print $3}' "$LOGS/addresses.txt"; }
-ROUTER=$(addr router) HUB=$(addr hub) P2=$(addr P2_EscrowGuard)
+ROUTER=$(addr router) HUB=$(addr hub)
 
 log "Reality collateral"
 python3 script/arbitrum/reality-lists.py --fresh --prices "$PRICES_FILE" >"$LOGS/lists.env"
 source "$LOGS/lists.env"
-out=$(ASSETS=$ASSETS ESCROWS=$ESCROWS PRICES18=$PRICES18 ORACLE=$ORACLE ADAPTER=$ADAPTER ROUTER=$ROUTER HUB=$HUB P2=$P2 \
+out=$(ASSETS=$ASSETS ESCROWS=$ESCROWS PRICES18=$PRICES18 ORACLE=$ORACLE ADAPTER=$ADAPTER ROUTER=$ROUTER HUB=$HUB \
   FOUNDRY_PROFILE=arb-lending forge script script-lending/ListRealityArb.s.sol --rpc-url "$R" "${FSIGN[@]}" \
   --broadcast --slow 2>&1) || { echo "$out" | tail -40; exit 1; }
 grep -E '^ +ESCROW' <<<"$out" | sed 's/^ *//' >"$LOGS/escrows.txt"

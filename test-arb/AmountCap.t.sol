@@ -4,18 +4,24 @@ pragma solidity 0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {AmountCap} from "../script-lending/EulerInterfaces.sol";
 
-/// @notice AmountCap.encodeAmount gives the raw caps instance C was deployed with (no RPC).
+/// @notice AmountCap encodes instance C's manifest caps exactly, and its raw boundaries (no RPC).
 contract AmountCapTest is Test {
-    function test_hubCaps() public pure {
-        assertEq(AmountCap.encodeAmount(1000e6), AmountCap.encode(100, 9)); // supply 1,000 USDC
-        assertEq(AmountCap.encodeAmount(500e6), AmountCap.encode(500, 8)); // borrow 500 USDC
-    }
-
-    function test_escrowCap10Tokens() public pure {
+    function test_manifestCaps() public view {
+        string memory j = vm.readFile("deployments/arbitrum-c.json");
+        uint256 supply = vm.parseJsonUint(j, ".hubs[0].supplyCapUsdc") * 1e6;
+        uint256 borrow = vm.parseJsonUint(j, ".hubs[0].borrowCapUsdc") * 1e6;
+        uint256 escrow = vm.parseJsonUint(j, ".hubs[0].escrowCapTokens");
+        assertEq(AmountCap.decode(AmountCap.encodeAmount(supply)), supply);
+        assertEq(AmountCap.decode(AmountCap.encodeAmount(borrow)), borrow);
         uint16[3] memory decs = [uint16(6), 8, 18];
         for (uint256 i; i < decs.length; ++i) {
-            assertEq(AmountCap.encodeAmount(10 * 10 ** decs[i]), AmountCap.encode(100, decs[i] + 1));
+            assertEq(AmountCap.decode(AmountCap.encodeAmount(escrow * 10 ** decs[i])), escrow * 10 ** decs[i]);
         }
+    }
+
+    function test_rawBoundaries() public pure {
+        assertEq(AmountCap.decode(0), type(uint256).max, "raw 0 is unlimited");
+        assertEq(AmountCap.decode(1), 0, "raw 1 is closed");
     }
 
     function test_roundTrip() public pure {

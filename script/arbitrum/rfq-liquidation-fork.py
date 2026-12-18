@@ -5,7 +5,7 @@ Local anvil fork only (no Tenderly VNet, no broadcast). Replays a real RFQ sell 
 EOA 0x3539..0455, tx 0x4f67..5c31, 2026-12-10 10:49 UTC) after setting up a liquidatable position on C:
 
   1. fork Arbitrum ~60 blocks before the sell; W (dev wallet, C's admin) supplies USDC to the hub;
-  2. W's sub-account S1 escrows rNVDA and borrows through the P1 fee leg (as c-cycle.sh does);
+  2. W's sub-account S1 escrows rNVDA and borrows through the P1 fee leg (as c-check.sh does);
   3. W (oracle admin) cuts rNVDA's price with adminSetPrice, so S1 is liquidatable;
   4. the sell's taker L gets the Batch7702 code (stand-in for the EIP-7702 wallets Reality's app uses) and some USDC;
   5. ONE transaction from L, at the sell's original timestamp: EVC batch [enable controller + collateral, liquidate S1,

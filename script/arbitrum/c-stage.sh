@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# POP-98: move test instance C between configuration stages (definitions: script/arbitrum/c-stage-lib.sh).
-#   S0  P1 on the hub (fee 50 bps), P2 on every escrow                  (the configuration C was deployed with)
-#   S1  P1 on the hub (fee 0), stock skim block on every escrow, no P2   (the launch configuration, D19 amended)
+# POP-98: put test instance C on stage S1, the launch configuration (D19 amended; definition: script/arbitrum/c-stage-lib.sh):
+# P1 on the hub (fee 0), the stock skim block on every escrow. This is the install order: P1.setHub, then one EVC batch of setHookConfig.
 # Usage:
 #   MODE=fork script/arbitrum/c-stage.sh S1            anvil fork; nothing is sent to Arbitrum
-#   MODE=fork FORK_RPC=http://127.0.0.1:8550 C_JSON=... script/arbitrum/c-stage.sh S0   reuse a running fork
+#   MODE=fork FORK_RPC=http://127.0.0.1:8550 C_JSON=... script/arbitrum/c-stage.sh S1   reuse a running fork
 #   MODE=live CONFIRM=1 script/arbitrum/c-stage.sh S1  human-only: on-chain writes from the dev wallet
 #   script/arbitrum/c-stage.sh S1 --check-only          read, then CheckConfig against the manifest with S1 applied
 # Steps (idempotent; each skipped when already in place):
-#   1. read every hook config and P1's hub config; classify the current stage
+#   1. read every hook config
 #   2. preflight: the dev wallet governs the hub and every escrow; P1 is configured and not paused
-#   3. configure first: P1.setHub with the stage's fee; for S0, P2.setEscrow/setSkimDisabled where missing
+#   3. configure first: P1.setHub with the stage's fee
 #   4. then hook: one atomic EVC batch of setHookConfig on every escrow not yet at the target (~2.7M gas for 89)
 #   5. write the manifest with the stage applied (stages.<id> copied into hubs[0]) to deployments/fork/c-stage.json, run CheckConfig on it
 #      (fails on any DIFF: the whole instance, not only the stage), then record it (live: deployments/arbitrum-c.json; fork: deployments/fork/arbitrum-c.json)
 set -euo pipefail
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
-STAGE=${1:?usage: c-stage.sh S0|S1 [--check-only]}; CHECK_ONLY=${2:-}
-MODE=${MODE:-fork} LOGS=${LOGS:-/tmp/opencode/c-stage-$MODE}
+STAGE=${1:?usage: c-stage.sh S1 [--check-only]}; CHECK_ONLY=${2:-}
+[ "$STAGE" = S1 ] || { echo "only stage S1 is supported"; exit 1; }
+MODE=${MODE:-fork} LOGS=${LOGS:-${TMPDIR:-/tmp}/poppie/c-stage-$MODE}
 source script/arbitrum/lib.sh
 source script/arbitrum/c-stage-lib.sh
 chain_init
@@ -35,20 +35,17 @@ import datetime, json, sys
 stage, src, out, block = sys.argv[1:5]
 def apply(m):
     st, h = m["stages"][stage], m["hubs"][0]
-    p, t, rcv = h["p1"], st["escrowHook"]["target"], st["originationFeeReceiver"]
+    p, rcv = h["p1"], st["originationFeeReceiver"]
     m["stage"] = dict(id=stage, at=datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%MZ"), block=int(block),
         hub=f"P1 HubGuard, ops {st['hubHookOps']}; fee {st['p1FeeBps']} bps" + (f" to {rcv}" if rcv else "")
             + f", {p['limitUsdc6'] / 1e6:g} USDC per {p['windowSec']}s, flash " + ("on" if p["flash"] else "off"),
-        escrows=f"P2 EscrowGuard, ops {st['escrowHook']['ops']} (skim disabled via P2)" if t
-            else f"stock skim block: hook config (address(0), ops {st['escrowHook']['ops']}); P2 storage left in place")
-    m["deployment"]["design"] = {
-        "S0": "v2, Reality only (POP-98), stage S0: audited oracle + adapter, stock Euler, P1 HubGuard on the hub, P2 EscrowGuard on every escrow; no P3-P5",
-        "S1": "v2, Reality only (POP-98), stage S1 = launch configuration (D19 amended 2026-12-10): audited oracle + adapter, stock Euler, P1 HubGuard on the hub (fee 0), stock (address(0), OP_SKIM) on every escrow; P2 detached; no P3-P5",
-    }[stage]
+        escrows=f"stock skim block: hook config (address(0), ops {st['escrowHook']['ops']}); P2 storage left in place")
+    m["deployment"]["design"] = "v2, Reality only (POP-98), stage S1 = launch configuration (D19 amended 2026-12-10): audited oracle + adapter, stock Euler, P1 HubGuard on the hub (fee 0), stock (address(0), OP_SKIM) on every escrow; P2 detached; no P3-P5"
     h["hookOps"], h["escrowHook"] = st["hubHookOps"], dict(st["escrowHook"])
     h["p1"]["feeBps"] = st["p1FeeBps"]
     h["p1"]["feeReceiver"] = m["roles"]["originationFeeReceiver"] = rcv
-    m["p2"]["installed"] = stage == "S0"
+    if "p2" in m:
+        m["p2"]["installed"] = False
     return m
 open(out, "w").write(json.dumps(apply(json.load(open(src))), indent=2) + "\n")
 EOF
@@ -78,22 +75,6 @@ if [ "${CFG[1]}" = "$P1_FLASH" ] && [ "${CFG[2]}" = "$P1_FEE" ] && [ "${CFG[3]}"
 else
   send K1 "P1.setHub(hub, $P1_LIMIT, $P1_WINDOW, fee $P1_FEE, $P1_FEE_RCV, flash $P1_FLASH)" \
     $P1 'setHub(address,uint128,uint32,uint16,address,uint8)' $HUB $P1_LIMIT $P1_WINDOW $P1_FEE $P1_FEE_RCV $P1_FLASH
-fi
-if [ "$STAGE" = S0 ]; then # P2 must hold each escrow's group and skim flag before it is hooked
-  eval "$(python3 - <<'EOF'
-import json, os
-f = os.environ.get("C_JSON")
-m = json.load(open(f or "deployments/arbitrum-c.json"))
-g = {"reality": m["p2"]["groups"]["reality"], "backed": m["p2"]["groups"]["backed (retired)"]}
-print("ESC_GROUPS='" + " ".join(f"{x['escrow']}:{g[x['issuer']]}" for x in m["hubs"][0]["collateral"]) + "'")
-EOF
-)"
-  for eg in $ESC_GROUPS; do
-    e=${eg%%:*} g=${eg##*:}
-    [ "$(lc "$(c $P2 'groupOf(address)(address)' $e)")" = "$(lc $g)" ] || send K2 "P2.setEscrow($e, $g)" $P2 'setEscrow(address,address)' $e $g
-    [ "$(c $P2 'skimDisabled(address)(bool)' $e)" = true ] || send K2 "P2.setSkimDisabled($e)" $P2 'setSkimDisabled(address,bool)' $e true
-  done
-  echo "  P2 holds every escrow's group and skim flag"
 fi
 
 log "4. hook"
