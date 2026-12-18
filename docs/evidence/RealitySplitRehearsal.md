@@ -2,7 +2,7 @@
 
 A 3:1 split of a Reality rToken, run end to end against a real Euler hub, with Reality's own contracts and the v2 keeper binary. Nothing here touched Arbitrum One: it ran on a Tenderly Virtual TestNet forked from Arbitrum, and the later steps on an anvil fork of that VNet.
 
-**Result:** the keeper behaves as KEEP-24 to KEEP-27 say. It never pushed a price through the gap, the split landed as a 0% move, and borrowing and liquidation worked on raw balances afterwards. The rehearsal found one keeper bug, now fixed (KEEP-28): a newly created rToken was halted as "registry replaced". Summary in KEEP-29. The research done for it is RE-13 to RE-17 in `docs/issuerResearch/Reality.md`.
+**Result:** the keeper behaves as KEEP-24 to KEEP-27 say. It never pushed a price through the gap, the split landed as a 0% move, and borrowing and liquidation worked on raw balances afterwards. The rehearsal found one keeper bug, now fixed (KEEP-28): a newly created rToken was halted as "registry replaced". Summary in KEEP-29. The research done for it is RE-13 to RE-17 in `../issuerResearch/Reality.md`.
 
 ## What was real and what was not
 
@@ -10,7 +10,7 @@ A 3:1 split of a Reality rToken, run end to end against a real Euler hub, with R
 | --- | --- |
 | rToken | **Real code.** rMOCK was created by replaying Reality's own token creation as Reality's action creator (impersonated) through the current factory (RE-16): a beacon proxy on the real beacon and implementation, pointing at the real action registry. 10 rMOCK minted to the borrower through Reality's minter contract (impersonated) |
 | Split | **Real code.** Created in the real registry as Reality's action creator, executed on the token as Reality's admin Safe (both impersonated) |
-| Oracle, adapter, router, hub, escrow | Real: `PoppieEulerOracle`, `PoppieEulerAdapter`, Euler's router, and EVK vaults from Euler's factory, deployed with the instance A scripts (`DeployOracleArb`, `ListAssetsArb`, `DeployLendingArb`) |
+| Oracle, adapter, router, hub, escrow | Real: `PoppieEulerOracle`, `PoppieEulerAdapter`, Euler's router, and EVK vaults from Euler's factory, deployed with the test scripts of the time (since removed) |
 | Keeper | The v2 keeper binary (`cmd/pushv2-emu`) with a throwaway key in kms-emu |
 | Prices | Fake. vendor-emu serves AAPL (rMOCK's ticker) at a price set by hand, and its Alpha Vantage echo repeats it, so the second-source check is off |
 | Time | Wall clock, compressed: effective time 15 minutes after the action was created, execution 13 minutes after that. The calendar ex-date was set to the next day, as when Reality executes before the open (RE-13) |
@@ -64,23 +64,24 @@ Run on the anvil fork of the VNet, each from a snapshot with a copy of the keepe
 ## Findings
 
 - **KEEP-28 (fixed):** the first keeper run halted rMOCK as "registry replaced". Reality's factory emits the registry-replaced event from the zero address when it creates a token. Any rToken created after the keeper's start block would have been halted the same way.
-- **Dividend warning repeats on every run** (V4), not once per dividend. Acceptable at warning level; worth an `AlertOnce` if it pages (POP-99).
+- **Dividend warning repeats on every run** (V4), not once per dividend. Production warns once per dividend (`../production/Keeper.md`, K-37).
 - **VNet blocks are mined only on transactions.** Reads use the last block's timestamp, so staleness only shows after a new block. The probes mine an empty block first. Arbitrum One has no such gap.
 
 ## Limits
 
-- **Tenderly quota.** Both projects' VNet RPC quotas ran out during the run (`gfxlabs/poppie` during setup, `getty/poppie` after the two post-split price pushes). Reads still work. The liquidation and the variants ran on an anvil fork of the VNet at block 529,222,995, which holds the whole rehearsal state. A paid plan would let the full run stay on the VNet (POP-84).
+- **Tenderly quota.** Both projects' VNet RPC quotas ran out during the run (`gfxlabs/poppie` during setup, `getty/poppie` after the two post-split price pushes). Reads still work. The liquidation and the variants ran on an anvil fork of the VNet at block 529,222,995, which holds the whole rehearsal state. A paid plan would let the full run stay on the VNet.
 - **Second source off.** vendor-emu's Alpha Vantage echo repeats the primary price, so the keeper's stock-price check always passes.
 - **Hand-set prices.** The equity switch was a hand-set price change; in production it is the Data Streams feed going split-adjusted at or near the open.
 - **One name.** Only rMOCK was configured on the oracle; the keeper skips every other compiled-in name as `not_configured`.
 
 ## Rerun
 
-1. Throwaway keys: `keys.env` with `DEPLOYER_PK`, `LENDER_PK`, `BORROWER_PK`, `LIQUIDATOR_PK`, `KEEPER_PK` and their addresses (`cast wallet new`). Never a real key.
-2. Build and record on anvil: `KEYS=keys.env OUT=run FORK_BLOCK=<block> script/arbitrum/reality-rehearsal-setup.sh`.
-3. Create a VNet forked at the same block (chain id 42161), then `script/arbitrum/reality-rehearsal-replay.py <admin RPC> run`.
-4. Keeper (oracleSystem): `KEEPER_PK=… scripts/v2/local/vnet-keeper.sh start`, then per step `RPC=<admin RPC> ORACLE=… REALITY_ASSETS=rMOCK:AAPL:<rMOCK> START_BLOCK=<fork block> scripts/v2/local/vnet-keeper.sh run`. Set the equity with `vnet-keeper.sh price AAPL <usd>`, and the calendar in `$STATE_DIR/corp-actions.json`. `REALITY_ASSETS` and `START_BLOCK` set the keeper's dev-only overrides (`POPPIE_DEV_REALITY_ASSETS`, `POPPIE_DEV_REALITY_START_BLOCK`), refused outside `POPPIE_ENV=dev`.
-5. Create the action as Reality's action creator (`0xc8cba437` on the registry; the calldata template is `createActionTemplate` in oracleSystem `test/arbfork/reality_test.go`) and execute it as the admin Safe (`0xe5839443(id, from, to)` on the token), both with `eth_sendTransaction` from the impersonated address.
+The reproducer scripts and the instance A deploy scripts they drive were removed from the branch. To rerun, check out tag `pre-handoff-2026-12` in poppieOracle, which pins them (`script/arbitrum/` at that tag). The outline:
+
+1. Throwaway keys only (`cast wallet new`), never a real key.
+2. Build and record the setup on an anvil fork at the chosen block, then replay it onto a Tenderly VNet forked at the same block (chain ID 42161), one RPC call per transaction.
+3. Run the keeper against the VNet with oracleSystem `scripts/v2/local/vnet-keeper.sh` (`start`, then `run` per step; `price AAPL <usd>` sets the equity; the calendar is `$STATE_DIR/corp-actions.json`). `REALITY_ASSETS` and `START_BLOCK` set the keeper's dev-only overrides (`POPPIE_DEV_REALITY_ASSETS`, `POPPIE_DEV_REALITY_START_BLOCK`), refused outside `POPPIE_ENV=dev`.
+4. Create the action as Reality's action creator (`0xc8cba437` on the registry; calldata template `createActionTemplate` in oracleSystem `test/arbfork/reality_test.go`) and execute it as the admin Safe (`0xe5839443(id, from, to)` on the token), both with `eth_sendTransaction` from the impersonated address.
 
 ## Transactions
 
