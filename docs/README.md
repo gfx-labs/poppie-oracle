@@ -60,7 +60,7 @@ Poppie v2 lends USDC on Euler V2 (Arbitrum One) against Reality rTokens. These d
 - `src/peripheral/capability/`: P1 (`HubGuard.sol`, `hub/`) and the parked P2 (`EscrowGuard.sol`, `escrow/`); `src/peripheral/pq/`: `KeeperAccount` (not deployed).
 - `test-peripheral/` (`FOUNDRY_PROFILE=peripheral`); `eval/` (evaluation suites behind `evidence/Contracts.md`); `test-arb/` (`FOUNDRY_PROFILE=arb-lending`).
 - `script-lending/`: deploy (`DeployV2Arb`), listing (`ListRealityArb`), `CheckConfig`. `script/arbitrum/`: test-instance and analysis tools.
-- oracleSystem `v2` (github.com/jbarber13/poppie): the reference keeper and test tooling (`V2.md` there). liteUi `admin/`: the test admin UI. Both are reference implementations, not the production build.
+- oracleSystem `v2` (github.com/jbarber13/poppieKeeper): the reference keeper and test tooling (`V2.md` there). liteUi `admin/`: the test admin UI. Both are reference implementations, not the production build.
 
 ## Test instance C
 

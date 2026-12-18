@@ -2,7 +2,7 @@
 
 This document lists every parameter the production team must set for the Poppie v2 launch (one Reality hub with the P1 hub guard; D19, D20) and recommends a value or a method for each, with the reason, the evidence and how far it is calibrated. It covers the risk appetite (D18), hub settings, per-name LTVs and caps, oracle thresholds, keeper thresholds, P1 settings (D16), governance bounds and monitor thresholds. The rationale is in `../design/Design.md` and `../design/P1-HubGuard.md`. Alert definitions are in `Monitor.md`, keeper requirements in `Keeper.md`, runbooks and checks in `Operations.md`.
 
-**Status:** guideline for the production build. Reference implementation: poppieOracle `script-lending/` (deploy, listing, `CheckConfig`), oracleSystem `v2` (github.com/jbarber13/poppie; keeper), test instance C (`deployments/arbitrum-c.json`).
+**Status:** guideline for the production build. Reference implementation: poppieOracle `script-lending/` (deploy, listing, `CheckConfig`), oracleSystem `v2` (github.com/jbarber13/poppieKeeper; keeper), test instance C (`deployments/arbitrum-c.json`).
 
 **Where the values live.** On-chain values are in the deployment manifest `deployments/arbitrum-prod.json` (null = Placeholder); this document gives the reasoning. The other values are off-chain or immutable decisions and live only here:
 

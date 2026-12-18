@@ -2,7 +2,7 @@
 
 This document tells the production team how to run Poppie v2 on Arbitrum: who holds each role and key, what to check before launch, how to launch, how to staff on-call, and what to do in each incident. Each recommendation gives a reason and the evidence behind it. The rationale is `../design/Design.md` (D1–D21) and `../design/P1-HubGuard.md`. Alert codes and the D21 automated freeze are specified in `Monitor.md`, keeper behaviour in `Keeper.md`, and parameter values in `Parameters.md`.
 
-**Status:** guideline for the production build. Reference implementation: poppieOracle `script-lending/` (deploy, listing, `CheckConfig`) and `script/arbitrum/` (test-instance tooling: `c-stage.sh`, `c-check.sh`, `seed-prices.py`, `reality-open-actions.py`, `reality-api-snapshot.py`, `tenderly-safe-presign.py`), oracleSystem `v2` (github.com/jbarber13/poppie; keeper, `cmd/halt`, `cmd/keeper-state`, `infra/`), and test instance C (`../evidence/TestInstanceC.md`). The test tooling does not ship as is.
+**Status:** guideline for the production build. Reference implementation: poppieOracle `script-lending/` (deploy, listing, `CheckConfig`) and `script/arbitrum/` (test-instance tooling: `c-stage.sh`, `c-check.sh`, `seed-prices.py`, `reality-open-actions.py`, `reality-api-snapshot.py`, `tenderly-safe-presign.py`), oracleSystem `v2` (github.com/jbarber13/poppieKeeper; keeper, `cmd/halt`, `cmd/keeper-state`, `infra/`), and test instance C (`../evidence/TestInstanceC.md`). The test tooling does not ship as is.
 
 ## 1. Scope and posture
 
