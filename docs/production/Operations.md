@@ -263,7 +263,7 @@ Each is our recommended position; counsel's answers are tracked in POP-120. Coun
 2. **Lender screening:** hook ops 20544 (no lender screening on-chain) unless counsel requires 20579 (deposit, mint and skim screened, as on C). The more Poppie can block, the more it may be expected to block.
 3. **Account freeze:** none at launch (P2 parked).
 4. **Court orders and claims** (as in the Kelp/Aave case): Poppie cannot seize or return funds; publish how it responds.
-5. **Non-US securities:** rTokens are sold only to non-US persons (RE-12); geo-block the app accordingly.
+5. **Non-US securities:** rTokens are sold only to non-US persons (RE-12); geo-block the app accordingly. Reality leaves blocking to the user-facing app, using a restricted-region list it gives partners (RE-22); get the list (POP-107).
 6. **Disclosures:** section 6.3.
 7. **Tax:** treatment of dividends forgone or withheld while deposited.
 8. **Reality:** its issuer entity, licence and custody terms (RE-12).
@@ -605,6 +605,6 @@ Check: `governor()` on the router; `hasRole(bytes32,address)` on the governor an
 | Counsel | Narrow launch gate: screening and disclosures (section 6.2) | POP-120 |
 | P1 hub ops | 20544 at launch; 20579 if counsel requires lender screening | POP-120 |
 | Flash loans | Off at launch (D19). Turning them on is `MS_OPS` `setHub`; a P1 pause blocks them anyway | — |
-| Weekends | Names stay unpriced at weekends until a second source covers them (D11). Rerun the payout-float and RFQ-limit reads once Reality's weekend session opens | POP-118 |
+| Weekends | Names stay unpriced at weekends until a second source covers them (D11). Rerun the payout-float and RFQ-limit reads once Reality's weekend session covers listed names (a one-stock pilot from 2026-12-19, batches from the week of 12-21; RE-22) | POP-118 |
 | `MS_OPS` as role admin | `MS_OPS` is the governor's role admin and P1's admin, so a compromised `MS_OPS` can revoke every tightening key. Accepted at launch (D12); a separate role-admin Safe with a higher threshold can come once TVL justifies it | — |
 | Rota sizing | Run the gap-frequency soak and the historical replay before sizing the rota (section 5.2) | POP-98 |

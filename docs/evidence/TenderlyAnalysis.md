@@ -68,7 +68,7 @@ What it proves: nothing in EVK, P1, the escrow or Reality's RFQ stops a liquidat
 | rCOST | $12k | 0.32% | no fill (−59%) |
 | rEBAY | $12k | 1.01% | no route |
 
-Up to the per-trade limit, a CoW order fills at about 1% or less off the oracle; one order past it does not. This is a two-step exit (seize, then sell in a CoW batch), so the liquidator repays the debt first from its own USDC. Not tested: an executed fill at size, repeated orders in a row, the overnight and weekend sessions (POP-70).
+Up to the per-trade limit, a CoW order fills at about 1% or less off the oracle; one order past it does not. This is a two-step exit (seize, then sell in a CoW batch), so the liquidator repays the debt first from its own USDC. Reality says these quotes route CoW → Bitget Wallet (solver) → its RFQ, open to any taker, contracts included, without onboarding, and that off-hours slippage is larger for small caps and sub-share sizes (RE-22, issuer-stated). Not tested: an executed fill at size, repeated orders in a row, the overnight and weekend sessions (POP-70).
 
 ## Exit depth
 
