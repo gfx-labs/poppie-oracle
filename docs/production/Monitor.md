@@ -2,7 +2,7 @@
 
 This document specifies what the production monitor must watch, how it classifies and delivers what it sees, and how its freeze service tightens the market with no human step (D21). With no timelocks and no P3–P5 at launch (D12, D13, D19), these alerts and the freeze are the main defence against a compromised Oracle Safe, `MS_OPS` or keeper key. Thresholds come from `Parameters.md`; responses are the runbooks R1–R22 in `Operations.md`, section 7; keeper behaviour and its codes are in `Keeper.md`. The rationale is `../design/Design.md` ("Risk metrics", "Pauses", "If an address is compromised", D12–D15, D21) and `../design/P1-HubGuard.md`.
 
-**Status:** guideline for the production build. Reference implementation: oracleSystem `v2` (github.com/jbarber13/poppieKeeper): `pkg/monitor` (the v1 BSC monitor), `pkg/oracle/events.go`, `cmd/alert-relay` and `infra/` (alerting), and the v2 keeper (log codes); test fixtures in `../evidence/data/tenderly/alert-fixtures.json` (18 staged events, `script/arbitrum/tenderly-alert-fixtures.py`). No reference code implements the v2 monitor or the freeze service; the production team builds them from this spec (POP-119; a reference prototype is POP-114). The keeper side of D21 (holding oracle-paused names) is in the reference keeper, and the on-chain behaviour the freeze relies on is fork-verified (section 5.6).
+**Status:** guideline for the production build. Reference implementation: oracleSystem branch `v3` (github.com/jbarber13/poppieKeeper) holds the keeper only (`internal/keeper`, `internal/alert`, `internal/decide`; the keeper's log codes are `Keeper.md`, section 3); test fixtures are in `../evidence/data/tenderly/alert-fixtures.json` (18 staged events, `script/arbitrum/tenderly-alert-fixtures.py`). The v1 BSC monitor and its alert relay were removed from oracleSystem in v3 (commit `8149ac4`; they remain in its git history) and section 7 is written against them. The monitor is not built: the production team builds the watcher, risk runner, alert router, intent registry and the freeze service's F2 from this spec (POP-119; a reference prototype is POP-114). The F1 asset freeze is built in the reference keeper, in-process (section 5.5); the on-chain behaviour the freeze relies on is fork-verified (section 5.6). Drift between the manifest and the chain is checked by `script-lending/CheckConfig.s.sol` and this monitor (M-17), not by the keeper (`Keeper.md`, K-75).
 
 ## 1. Scope and posture
 
@@ -26,7 +26,7 @@ The monitor must run as a separate service from the keeper, in its own service a
 | **Alert router** | Severity, dedup, delivery to the paging tool and the chat channel | Continuous | No |
 | **Intent registry** | Stores intents registered by ops before a Safe transaction is signed (section 5.3) | — | No |
 
-The watcher and the freeze service should be small and separately reviewed: they are on the security path. The risk runner can share code with the keeper's readers (`pkg/issuer`, `pkg/issuers/reality` in the reference) but not its process.
+The watcher and the freeze service should be small and separately reviewed: they are on the security path. The risk runner can share code with the keeper's readers (`internal/issuer`, `internal/reality` in the reference) but not its process.
 
 **Redundancy.** Run two freeze-service instances on different infrastructure and RPC providers, each with **its own** guardian key and its own `CAPS_EMERGENCY_ROLE` key (both roles allow several holders). Reasons: two instances on one key would race the nonce; with separate keys both can act, and a second pause is harmless (P1 `pause` only extends and does not revert when it doesn't extend, `HubGuardianPause.sol:22-31`). `Operations.md`, section 2.1, uses this layout.
 
@@ -41,15 +41,15 @@ The watcher and the freeze service should be small and separately reviewed: they
 | Keeper market reference | Per name: primary (Data Streams) × on-chain multiplier, accepted only where a fresh second source agrees within the stock-gate tolerance | Needed by D21 (section 5.4). The freeze service should compute it with the keeper's gate library from the same vendors, and compare with the keeper's last published value. Reason: no runtime dependency on the keeper process |
 | Reality public API | `GET api.realityfinance.xyz/api/v1/rwa/assets/limits?type=RFQ`, `/assets/tickers` | No key today (RE-19). Hourly. A failure is "unknown", never "inactive" |
 | Safe transaction service | Pending Oracle Safe and `MS_OPS` transactions and their confirmations | Early warning only (M-79): it can show a transaction before it executes |
-| GCP audit logs | KMS, IAM, Cloud Run, service-account events for the keeper, freeze and steward keys | The existing log-based policies in oracleSystem `infra/README.md`, "Security alerts" |
-| External feeds | Chainlink L2 sequencer uptime feed `0xFdB6…697D` (reference `pkg/chains/arbitrum.go:28`); Chainlink USDC/USD on Arbitrum (address: POP-119); USDC `balanceOf(0x0c4d7e3b3e85a27fb8d0397ff3be3041f706431e)` (Reality RFQ payout EOA, RE-20) | |
+| GCP audit logs | KMS, IAM, Cloud Run, service-account events for the keeper, freeze and steward keys | New policies for the production GCP project; the v1 log-based policies were removed from oracleSystem in v3 (git history) |
+| External feeds | Chainlink L2 sequencer uptime feed `0xFdB6…697D` (reference: profile `sequencer_feed`, `internal/profile/profiles/arbitrum-c.json`); Chainlink USDC/USD on Arbitrum (address: POP-119); USDC `balanceOf(0x0c4d7e3b3e85a27fb8d0397ff3be3041f706431e)` (Reality RFQ payout EOA, RE-20) | |
 
 ### 2.3 Cadence
 
 | Class | Cadence | Why |
 | --- | --- | --- |
 | Security events (sections 4.1, 4.3–4.9) | Every block: a log subscription on each provider, plus `eth_getLogs` polling every 2 s as backstop, deduplicated by (tx hash, log index) | D21 must act in seconds; Arbitrum makes about four blocks a second |
-| Cursor | Persist the last fully scanned block. **On restart, resume from the cursor; if it is missing, scan from the deployment block or page** | The v1 monitor falls back to a fixed lookback when its cursor is unreadable (`pkg/monitor/onchain.go:37-46`, `pkg/oracle/events.go` `defaultLookback`), which can silently skip events |
+| Cursor | Persist the last fully scanned block. **On restart, resume from the cursor; if it is missing, scan from the deployment block or page** | The v1 monitor fell back to a fixed lookback when its cursor was unreadable, which can silently skip events (removed from oracleSystem in v3). The v3 keeper's follower keeps a block-hash cursor in its state and refuses to start without state (`Keeper.md`, K-53) |
 | Reorgs | Act on first sight (freeze actions are tighten-only and idempotent); re-verify at L1 finality and annotate the incident | Waiting for finality costs minutes; a reorged trigger only causes a false positive |
 | Full expected-state diff | Every 10 min, and after every event that touches the state | Catches anything a missed log hides |
 | Risk metrics and positions | Every 5 min and after each `PricesRefreshed` | Matches the keeper's 30-minute push cadence with margin |
@@ -83,14 +83,14 @@ Rules:
 
 Rules:
 
-- **A page names the alert ID, the decoded call, the sender (Safe and signers where known), the expected value, the intent match result and the runbook.** The v1 relay already enriches with log lines (`cmd/alert-relay`); keep that.
-- **Dedup key** = (alert ID, contract, subject). Repeats of a condition fold into one incident. **Distinct security events are never rate-limited away.** The reference GCP policies rate-limit to one notification per 5 minutes per policy (oracleSystem `infra/README.md`, "Security alerts"); a second `AdminPriceForced` in that window must still page on its own.
+- **A page names the alert ID, the decoded call, the sender (Safe and signers where known), the expected value, the intent match result and the runbook.** The keeper's pages already carry the code, asset, address, reason, block and transaction hash (`internal/alert/alert.go` `Router.message`); keep that.
+- **Dedup key** = (alert ID, contract, subject). Repeats of a condition fold into one incident. **Distinct security events are never rate-limited away.** The v1 GCP policies rate-limited to one notification per 5 minutes per policy; a second `AdminPriceForced` in that window must still page on its own. The v3 keeper dedupes by (code, subject) with a 24 h reminder, and D21 events are keyed by trigger transaction and log index, so two forced prices page separately (`internal/alert/alert.go` `Router.Route`; `internal/keeper/d21.go` `pauseReq.subject`).
 - **Severity is a field, not the log level.** In the reference, any `ERROR` log becomes a notification (oracleSystem `docs/src/content/docs/alerting.md`), so the keeper's Error codes (for example `sequencer_gate`, logged every run during an outage) all page alike. Production should map each code to a level in one table (`Keeper.md`).
 - **Thresholds** are in `Parameters.md` section 9, and R1–R10 targets in its section 2.
 
 ### 3.2 Delivery
 
-- **Reference today:** structured logs → Cloud Logging → log-based metrics and alert policies → `cmd/alert-relay` (bearer-token check, log enrichment, secret redaction) → Discord, plus email from Cloud Monitoring; absence policies for missed runs; auto-close (oracleSystem `infra/README.md`; `docs/src/content/docs/alerting.md`). That has no paging, no escalation and no acknowledgement.
+- **Reference today (v3 keeper):** structured slog JSON on stdout for every alert; page-class alerts also go to a Discord webhook from the keeper itself, one grouped message per cycle, honouring Discord's `Retry-After` (`internal/alert/alert.go` `Router`, `Discord`). The v1 Cloud Logging policies and alert relay were removed in v3. That has no paging, no escalation and no acknowledgement; production paging is POP-119.
 - **Production must have:** a paging tool with on-call schedules, escalation (primary, then secondary after 5 min, then incident lead after 10 min) and acknowledgement; the alert-versus-page split above; and a second delivery path for pages that does not depend on the GCP logging pipeline (the watcher calls the paging API directly as well as logging), so a logging outage cannot hide a security event.
 - **Test the path end to end** at launch and monthly: a staged event on a fork reaches a phone (`Operations.md`, section 3.3, items 6 and 12).
 
@@ -140,8 +140,8 @@ The production keeper's codes are catalogued in `Keeper.md`; this table lists on
 
 | ID | Event or condition | Source | Severity | Threshold | Automated response | Runbook |
 | --- | --- | --- | --- | --- | --- | --- |
-| M-20 | **Page-level keeper codes** (reference `error_kind` values): `second_source_disagrees`, `invalid_primary_price`, `zero_mid`, `batch_revert` (a name rejected on-chain), `paused_unseeded` outside a D21 hold, `consecutive_skips/<code>` (any unplanned skip twice in a priced session, KEEP-21), `no_issuer`, `issuer_read_failed`, `unexplained_multiplier_change`, `split_pending` past 2 h after the ex-date open, `multiplier_change_accepted` without keeper state, `second_sources_unavailable` in a priced session, `no_second_sources` (refuses to start, D11 amended), `reality_delisted`, `reality_relisted`, `reality_beacon_changed`, `reality_registry_replaced`, `reality_rebase_index_set`, `registry_duplicate_open`, `registry_action_unexecuted`, `reality_execution_window_changed`, `reality_state_corrupt`, `state_save_failed`, `rpc_no_quorum_protection`, `manifest_drift` | Keeper logs | page | As coded in `Keeper.md` | None | R1, R7, R8, R10, R11, R13, R14 by code |
-| M-21 | Halt latch tripped or the keeper refuses to run (`halt_tripped`, `halted`) | Keeper logs; halt object | page | Any | None | R7 |
+| M-20 | **Page-level keeper codes** (every page-class code in `Keeper.md`, section 3, the `code` field of the keeper's alert log line), among them: `second_source_disagrees`, `invalid_primary_price`, `zero_mid`, `batch_revert` (a name rejected on-chain), `paused_unseeded` outside a D21 hold, `consecutive_skips/<code>` (any unplanned skip twice in a priced session, KEEP-21), `no_issuer`, `issuer_read_failed`, `unexplained_multiplier_change`, `split_pending` past 2 h after the ex-date open, `multiplier_change_accepted` without keeper state, `second_sources_unavailable` in a priced session, `no_second_sources` (refuses to start, D11 amended), `reality_delisted`, `reality_relisted`, `reality_beacon_changed`, `reality_registry_replaced`, `reality_rebase_index_set`, `registry_duplicate_open`, `registry_action_unexecuted`, `reality_execution_window_changed`, `reality_log_undecodable`, `split_regime_overdue`, `state_conflict`, `state_save_failed`, `state_unavailable`, `keeper_mismatch`, `stale_head`, `reorg_detected`, `operator_hold_set`, `operator_log_truncated`, `emergency_pause_sent`, `emergency_pause_failed`, `emergency_pause_rate_limited` | Keeper logs | page | As coded in `Keeper.md` | None | R1, R7, R8, R10, R11, R13, R14 by code |
+| M-21 | Halt latch tripped or the keeper refuses to run (`halt_tripped`, `halted`) | Keeper logs; the `halt` field of the keeper state | page | Any | None | R7 |
 | M-22 | A listed name stale during a session it should be priced in (read on-chain: `block.timestamp − lastPriceTimestamp > maxPriceAge`), with no planned skip reported by the keeper | `getAssetConfig` | page | Effective `maxPriceAge` (read per-asset override; the v1 monitor ignored it, KEEP-2) | None | R1, R13, R14 |
 | M-23 | No `PricesRefreshed` from the keeper address for two push cycles in a priced session | Oracle events | page | 2 cycles (about 60 min) | None | R7, R4 |
 | M-24 | Keeper ETH balance | `eth_getBalance` | alert below warning; page below floor (the keeper stops pushing) | `Parameters.md` section 6: warning 0.05 ETH, floor 0.01 ETH (reference 0.02 / 0.005) | None | Top up |
@@ -225,12 +225,12 @@ No Euler Earn vault at launch; IDs M-70 to M-74 are reserved. If Earn is added, 
 
 | ID | Event or condition | Source | Severity | Threshold | Automated response | Runbook |
 | --- | --- | --- | --- | --- | --- | --- |
-| M-81 | KMS and IAM anomalies for the keeper, standby, freeze and steward keys: `CreateCryptoKeyVersion`, `DestroyCryptoKeyVersion`, `RestoreCryptoKeyVersion`, `SetIamPolicy` on keys or project, `CreateServiceAccountKey`, a Cloud Run deploy outside a change window; `AsymmetricSign` by any principal other than the key's own service account; signing volume above twice the expected rate | GCP audit logs (existing policies in oracleSystem `infra/README.md`, "Security alerts", plus the last two from Data Access logs) | page | Any; volume per `Keeper.md` run rate | None | R4, R21 |
+| M-81 | KMS and IAM anomalies for the keeper, standby, freeze and steward keys: `CreateCryptoKeyVersion`, `DestroyCryptoKeyVersion`, `RestoreCryptoKeyVersion`, `SetIamPolicy` on keys or project, `CreateServiceAccountKey`, a Cloud Run deploy outside a change window; `AsymmetricSign` by any principal other than the key's own service account; signing volume above twice the expected rate | GCP audit logs (v1 policies from oracleSystem history as the starting point; the last two need Data Access logs) | page | Any; volume per `Keeper.md` run rate | None | R4, R21 |
 | M-82 | ETH balance of each freeze key and of the standby keeper key | `eth_getBalance` | page below floor | Same floor as the keeper (`Parameters.md` section 6). A freeze key with no ETH cannot freeze (`Operations.md` section 2.3) | None | Top up |
 | M-83 | Arbitrum sequencer down (uptime feed answer 1), or the chain head older than 60 s on every provider | Feed `0xFdB6…697D`; block timestamps | page | — | None (Safe and freeze transactions cannot land either) | R12 |
 | M-84 | USDC depeg | Chainlink USDC/USD (address: POP-119) plus one market source | alert at 1%; page at 2% | `Parameters.md` section 9; the route is a fixed rate | None | R20a |
 | M-85 | USDC `Blacklisted` naming a hub, escrow, P1, Reserve Safe, fee receiver or the RFQ payout EOA | `Blacklisted(address indexed)` `0xffa4e618` on USDC `0xaf88…5831` | page | Any | None | R6 (hub frozen) |
-| M-86 | RPC providers disagree on a state read used by an alert or a freeze decision | Watcher | alert; page if below quorum | Majority as in the reference client (`pkg/evm`) | Freeze decisions use the reading that triggers (tighten-only bias) | — |
+| M-86 | RPC providers disagree on a state read used by an alert or a freeze decision | Watcher | alert; page if below quorum | Strict majority, as the production keeper's RPC quorum (`Keeper.md`, K-71; not in the v3 reference) | Freeze decisions use the reading that triggers (tighten-only bias) | — |
 | M-87 | A freeze action failed: transaction reverted, not mined in 30 s, keeper emergency request refused or timed out | Freeze service | page | Any | Fallback per section 5.5 | R3 |
 | M-88 | Heartbeat missing from the watcher, either freeze instance, the risk runner or the alert router | Independent dead-man service | page | 3 min | None | Restart; until restored, on-call watches Arbiscan for the Safes |
 | M-89 | Monitor event cursor behind the head | Watcher | alert at 1 min; page at 5 min | — | None | — |
@@ -330,19 +330,19 @@ Known false-positive sources: an intent mistyped or expired; a very fast market 
 
 | Action | Key | Path | Details |
 | --- | --- | --- | --- |
-| **F1: `pauseAssets([asset])`** | Keeper key | Freeze service → authenticated emergency-pause request → keeper service, the only writer of the keeper key's nonce (D14) | See "Keeper emergency-pause path" below. Not in the reference keeper (the v2 keeper has no `pauseAssets` path; the v1 one pauses only on Ondo status, `pkg/push/run.go` `Runner.runOnce`); built with the freeze service (POP-119) |
+| **F1: `pauseAssets([asset])`** | Keeper key | Freeze service → authenticated emergency-pause request → keeper service, the only writer of the keeper key's nonce (D14) | See "Keeper emergency-pause path" below. **Reference (v3): built in the keeper, in-process.** The keeper's own log follower sees the `AdminPriceForced` and sends the pause (`internal/keeper/d21.go` `Keeper.trigger`, `processPauses`); there is no request channel from a monitor and no intent or deviation test, so every `AdminPriceForced` on an unpaused asset is unexpected. The request path in this row is the production design if the trigger moves to the monitor (POP-119, `Keeper.md`, K-60) |
 | **F1 fallback** | Guardian key | Freeze service | If F1 has not landed 30 s after the trigger (keeper service down, request refused, transaction reverted, or the keeper slot was changed), pause P1 on the hub that lists the asset. Recommended (D21 amendment, POP-119) |
 | **F2: P1 guardian pause** | Guardian keys (one per freeze instance; `GUARDIAN_ROLE`) | Freeze service, direct | `pause(hub, 72 h)` on **every** hub in the hub list. Renew when less than 24 h remain, while the incident is open. Stop renewing when a person closes the incident or `MS_OPS` unpauses (M-61). `maxPauseDuration` 7 days (`Parameters.md` section 7) |
 | **F2: borrow-cap freeze** | Cap keys (one per instance; `CAPS_EMERGENCY_ROLE` **only**) | Freeze service → governor (vault address appended, `Operations.md` section 7 conventions) | Only on hubs whose hook is not P1 (M-40), where the P1 pause has no effect. Set the hub's borrow cap to the smallest finite encoding at or below current borrows (`AmountCap` keeps about two significant digits: round down); **never raw 0** (unlimited). Supply cap unchanged |
 
-**Keeper emergency-pause path (requirements for the keeper service; `Keeper.md` should carry them too):**
+**Keeper emergency-pause path (requirements for the keeper service; `Keeper.md`, K-60 to K-66, carries them).** Decided for the reference: the trigger runs in the keeper, so items 1 and 2 (the authenticated request and the keeper's own verification of it) are not needed there; the keeper builds the pause from the decoded log. Items 3 to 6 are built (rate limit 5 an hour, preemption, idempotence, freeze hold). If production moves the trigger to the monitor, all six apply (POP-119):
 
 1. **Authenticated:** the request comes only from the freeze service's identity (OIDC or mTLS), and carries `(asset, trigger tx hash, log index, request id)`.
 2. **Verified by the keeper itself:** the keeper fetches the receipt and checks that it holds an `AdminPriceForced(asset)` from the oracle within the last 10 minutes. It refuses anything else. So a compromised freeze service can pause only assets that just had an admin price write.
 3. **Rate-limited:** at most 5 assets per hour without a person; more pages and waits.
 4. **Preempts scheduled pushes:** the request takes the nonce lock ahead of the next push. If a push is in flight, the pause goes at the next nonce, with a fee bump if not mined in 20 s.
 5. **Idempotent:** read `getAssetConfig` first; an asset already paused is success (`pauseAssets` reverts `AssetAlreadyPaused` on it, `src/PoppieEulerOracle.sol:133`).
-6. **Freeze hold:** after the pause, the keeper marks the asset held and does not price it until a person clears the hold after a trusted re-seed. The held asset is a planned skip (logged once), not `paused_unseeded` at Error every run (reference behaviour, `pkg/pushv2/run.go` `Runner.decide`). Why the hold is needed: section 5.6.
+6. **Freeze hold:** after the pause, the keeper marks the asset held and does not price it until a person clears the hold after a trusted re-seed. The held asset is a planned skip (`operator_hold`, Info), not `paused_unseeded` at page class every cycle; the person clears it with `poppie state release` (reference behaviour: `internal/keeper/d21.go` `processPauses`, hold code `d21_freeze`). Why the hold is needed: section 5.6.
 
 **Key layout.** The freeze service's keys live in KMS (HSM), in their own service account and key ring, separate from the keeper's (`Operations.md` section 2.2). The freeze service holds no `LTV_EMERGENCY_ROLE` and no `HOOK_EMERGENCY_ROLE`, so the never-automated rule is enforced on-chain, not only in code. Each key needs ETH (M-82).
 
@@ -429,16 +429,18 @@ Definitions and targets: `../design/Design.md`, "Risk metrics". Thresholds: `Par
 
 ## 7. The v1 BSC monitor: what carries over and what must change
 
-| v1 piece (oracleSystem) | Carry over | Must change |
+The v1 monitor and its alert relay were removed from oracleSystem in v3 (commit `8149ac4`) and live in its git history; the table is the review of what to reuse.
+
+| v1 piece (oracleSystem, history) | Carry over | Must change |
 | --- | --- | --- |
-| Separate read-only service, no signer (`pkg/monitor/run.go`) | Yes: the risk runner and watcher stay read-only | The freeze service is a new component with keys (section 5) |
+| Separate read-only service, no signer | Yes: the risk runner and watcher stay read-only | The freeze service is a new component with keys (section 5) |
 | Typed findings with structured fields (`Finding`, `FieldSet`) | Yes | Add alert ID, severity field, dedup key, runbook |
-| Chunked `eth_getLogs` with per-chunk timeout, deadline headroom and cursor that keeps partial progress (`pkg/oracle/events.go`, `pkg/monitor/onchain.go`) | Yes, the technique | BSC constants (4,000-block lookback ≈ 30 min at 0.45 s blocks; 500-block chunks) don't fit Arbitrum's ~0.25 s blocks. A missing cursor must not fall back to a fixed lookback (section 2.3). Runs every 30 min as a job; security events need a long-running per-block watcher |
+| Chunked `eth_getLogs` with per-chunk timeout, deadline headroom and cursor that keeps partial progress | Yes, the technique | BSC constants (4,000-block lookback ≈ 30 min at 0.45 s blocks; 500-block chunks) don't fit Arbitrum's ~0.25 s blocks. A missing cursor must not fall back to a fixed lookback (section 2.3). Runs every 30 min as a job; security events need a long-running per-block watcher |
 | Oracle topics watched | The ten v1 topics | Add `AssetMaxPriceAgeUpdated`, `AssetConfigured`, `PriceUpdated` (for M-15). Fix severities: v1 rates `AdminPriceForced` and `AssetThresholdsUpdated` as warning, `MaxPriceAgeUpdated` and `AnchorWindowUpdated` as warning, `AssetPaused` as warning; v2 pages or freezes on each |
-| Staleness and breaker-proximity checks (`checkAssets`, `checkBreakerProximity`, `StaleWarnFraction`, `BreakerWarnFraction`) | Yes (M-18, M-22) | Read the per-asset `maxPriceAge` (KEEP-2); compute the reference with the v2 gates (primary × on-chain multiplier, second source) instead of Chainlink alone; session-aware (planned skips) |
+| Staleness and breaker-proximity checks (`checkAssets`, `checkBreakerProximity`, `StaleWarnFraction`, `BreakerWarnFraction`) | Yes (M-18, M-22) | Read the per-asset `maxPriceAge` (KEEP-2); compute the reference with the keeper's gates (primary × on-chain multiplier, second source; `internal/decide`) instead of Chainlink alone; session-aware (planned skips) |
 | Keeper balance and halt-latch checks | Yes (M-21, M-24) | v2 thresholds (`Parameters.md` section 6); add freeze and standby keys (M-82) |
-| Ondo multiplier fetcher and Ondo status | No | Replaced by the v2 issuer readers (`pkg/issuer`, `pkg/issuers/reality`) |
-| GCP log-based alerts, absence policies, KMS/IAM/deploy audit alerts, alert relay with redaction (`infra/`, `cmd/alert-relay`) | Yes, as the log path and the infra alerts (M-81) | Add a paging tool with escalation and acknowledgement; severity field instead of "any ERROR"; no rate limit that can fold distinct security events; a direct paging path that does not depend on Cloud Logging (section 3.2) |
+| Ondo multiplier fetcher and Ondo status | No | Replaced by the issuer readers (`internal/issuer`, `internal/reality`) |
+| GCP log-based alerts, absence policies, KMS/IAM/deploy audit alerts, alert relay with redaction | Yes, as the log path and the infra alerts (M-81) | Add a paging tool with escalation and acknowledgement; severity field instead of "any ERROR"; no rate limit that can fold distinct security events; a direct paging path that does not depend on Cloud Logging (section 3.2) |
 | Coverage | Oracle only | Add adapter, router, EVK vaults, governor, steward, P1, Safes, Reality, USDC, sequencer, risk metrics, positions, expected-state diff, intent registry |
 
 ## 8. Recommendations for the production build
@@ -446,6 +448,7 @@ Definitions and targets: `../design/Design.md`, "Risk metrics". Thresholds: `Par
 | Topic | Recommended | Ticket |
 | --- | --- | --- |
 | Control intents | Accept them (section 5.3): an expected-state change plus a registered Safe hash, never for invariant violations or an unplanned beacon upgrade. Without them every listing batch pauses P1. Record as a D21 amendment | POP-119 |
+| D21 trigger location | The reference keeper triggers F1 in-process (`Keeper.md`, K-60). Decide whether production keeps that, or moves the trigger to the monitor with intents and the deviation test (sections 5.3, 5.4; K-60, K-66) | POP-119 |
 | F1 fallback | P1-pause the asset's hub if the keeper pause has not landed in 30 s. It covers the keeper service being down and the `setKeeper` race, and is tighten-only. Record as a D21 amendment | POP-119 |
 | F2 extensions | Anchor window shortened, vault governor changed, a freeze key's role revoked, a Safe module or guard enabled, a module execution (section 5.2). Record as a D21 amendment | POP-119 |
 | Keeper push off the reference (M-15) | Page only at launch: a keeper bug is likelier than a stolen key, and the cumulative cap bounds drift. Reconsider a freeze once the false-positive rate is measured | POP-119 |
@@ -459,7 +462,7 @@ Definitions and targets: `../design/Design.md`, "Risk metrics". Thresholds: `Par
 
 ## Appendix A. Topics and selectors
 
-topic0 computed with `cast sig-event` (Foundry); the oracle, router, EVK `GovSetHookConfig` and `GovSetCaps` and Reality topics match `alert-fixtures.json` and oracleSystem `pkg/issuers/reality/events.go`. EVK, Safe and timelock signatures not seen in fixtures must be checked against the deployed ABIs before launch.
+topic0 computed with `cast sig-event` (Foundry); the oracle, router, EVK `GovSetHookConfig` and `GovSetCaps` and Reality topics match `alert-fixtures.json` and oracleSystem `internal/reality/events.go`. EVK, Safe and timelock signatures not seen in fixtures must be checked against the deployed ABIs before launch.
 
 | Contract | Event | topic0 |
 | --- | --- | --- |

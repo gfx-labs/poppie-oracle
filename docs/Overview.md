@@ -11,15 +11,15 @@ USDC lending on Euler V2 (Arbitrum One) against tokenized US stocks and ETFs. Re
 - **One Poppie contract: the P1 hub guard** on the hub (D19): an hourly borrow limit, a renewable guardian pause, borrower screening, flash loans off, origination fee 0 (D16). Launch is gated on P1's audit (POP-100).
 - **Escrows** with `skim` disabled by the stock hook config `(address(0), OP_SKIM)`; no escrow hook (P2 parked).
 - **No Euler Earn vault and no timelocks** (D12, D13).
-- **A keeper** that pushes one price per name every 30 minutes from one KMS key (D14), after blocking checks: the stock price must agree with an independent second source, and every issuer multiplier step must be explained (D11).
-- **A monitor with an automated freeze** (D21): an unexpected admin price write pauses that asset; an unplanned control change pauses borrowing on every hub. Tighten-only; never an unpause or raise.
+- **A keeper**, one long-lived process, that pushes one price per name every 30 minutes from one KMS key (D14), after blocking checks: the stock price must agree with an independent second source, and every issuer multiplier step must be explained (D11). The reference keeper (oracleSystem `v3`) is an MVP: it runs on instance C with test-tier stand-ins for the signer, state store, RPC and second source, and refuses to start in its production tier until they are swapped (`README.md`, "MVP to production").
+- **An automated freeze** (D21): an unexpected admin price write pauses that asset; an unplanned control change pauses borrowing on every hub. Tighten-only; never an unpause or raise. The asset freeze is built in the reference keeper; the monitor and the control freeze are specified, not built.
 
 ## Trust model
 
 | Who | Can do | Limited by |
 | --- | --- | --- |
-| Keeper (automated) | Push prices; pause an asset on a D21 request | The oracle's per-push breaker and per-window cumulative cap; one KMS key used only by the keeper service |
-| Freeze service (automated) | Pause P1 on every hub; lower hub borrow caps; request a keeper asset pause | Tighten only (D21) |
+| Keeper (automated) | Push prices; pause an asset on a D21 trigger | The oracle's per-push breaker and per-window cumulative cap; one KMS key used only by the keeper service |
+| Freeze service (automated, monitor) | Pause P1 on every hub; lower hub borrow caps; request a keeper asset pause if the trigger moves to the monitor (POP-119) | Tighten only (D21) |
 | Emergency Safe (on call) | Lower caps and borrow LTVs, pause P1, disable a vault | Euler's emergency roles and P1: tighten only |
 | Cap steward (automated) | Routine cap changes | Euler's `CapRiskSteward`: a bounded step per interval |
 | Oracle Safe | Any price or oracle setting | Its signers (D13); every write is checked by D21 |
@@ -31,7 +31,7 @@ USDC lending on Euler V2 (Arbitrum One) against tokenized US stocks and ETFs. Re
 
 ## Main risks
 
-1. **Reality's exit liquidity.** Liquidators sell to Reality's RFQ through aggregators (CoW, 0x, 1inch Fusion, UniswapX) with no registration, at $12k–$96k per trade by name, or into four shallow Uniswap pools. A one-transaction liquidation plus RFQ sale passes in simulation, a third party liquidated capital-free on test instance C, and CoW quotes reach the RFQ up to the per-trade limit at about 1% or less off the oracle. An executed fill at size is not yet shown (POP-70). Caps are therefore small: 10% of one trade's exit depth per name.
+1. **Reality's exit liquidity.** Liquidators sell to Reality's RFQ through aggregators (CoW, 0x, 1inch Fusion, UniswapX) with no registration, at $12k–$96k per trade by name, or into four shallow Uniswap pools. A one-transaction liquidation plus RFQ sale passes in simulation, a third party liquidated capital-free on test instance C, and CoW quotes reach the RFQ up to the per-trade limit at about 1% or less off the oracle. An executed fill at size and weekend RFQ behaviour are not yet shown; that residual risk is accepted at launch caps (`production/Parameters.md`, section 4, "Exit route"). Caps are therefore small: 10% of one trade's exit depth per name.
 2. **Reality's controls.** One beacon upgrades every rToken with no timelock; most of Reality's contracts are unverified; splits have been executed early, late and twice. The keeper holds and pages rather than mispricing; the monitor freezes on an unplanned beacon upgrade.
 3. **Price coverage.** Names are priced only in sessions both Chainlink Data Streams and a second source cover: 04:00–20:00 ET on weekdays. Overnight and at weekends, names go stale, so borrowing and liquidation against them stop until the next priced session.
 4. **Key compromise.** The Oracle Safe and `MS_OPS` are unbounded on-chain. Signer hygiene, decoded and simulated review of every batch, and the D21 freeze are the defences.

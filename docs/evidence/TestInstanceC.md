@@ -1,6 +1,6 @@
 # Test instance C (Arbitrum One)
 
-Instance C is a small, real-funds test of the launch configuration on Arbitrum One: the audited oracle and adapter, stock Euler, P1 on one USDC hub, Reality rTokens as collateral, the oracleSystem `v2` reference keeper and the liteUi admin UI. **Internal testing only:** one EOA, the dev wallet, holds every admin role, and the keeper and UI are test tooling, not the production build. The test plan is POP-98.
+Instance C is a small, real-funds test of the launch configuration on Arbitrum One: the audited oracle and adapter, stock Euler, P1 on one USDC hub, Reality rTokens as collateral, the oracleSystem `v3` reference keeper and the liteUi admin UI. **Internal testing only:** one EOA, the dev wallet, holds every admin role, and the keeper and UI are test tooling, not the production build. The test plan is POP-98.
 
 The machine-readable record is `deployments/arbitrum-c.json` (addresses, settings, accounts, `stage`). Instances A and B were retired on 2026-12-03 (section "History").
 
@@ -64,28 +64,30 @@ All accept `MODE=fork` (default; an anvil fork, nothing sent) or `MODE=live` (hu
 
 | Piece | Where |
 | --- | --- |
-| Keeper | oracleSystem `v2`, hosted as Fly app `poppie-arb-keeper` since 2026-12-04 (`deploy/arb-keeper/`): runs every 30 min, keeps state on a Fly volume, serves `/status` on Fly's private network. Live Data Streams through dev keys |
-| Keeper signer | oracleSystem `cmd/kms-emu` (a local KMS stand-in) |
-| Second source | oracleSystem `cmd/vendor-emu`: an echo of the primary |
-| Local fallback | oracleSystem `scripts/v2/local/arb-keeper-c.sh`. **Never run it while the Fly machine runs:** they share one key. Stop the machine first: `fly machine stop 8530d0a4562e48 -a poppie-arb-keeper` |
-| Redeploy after keeper changes | From the oracleSystem root: `fly deploy . -c deploy/arb-keeper/fly.toml --dockerfile deploy/arb-keeper/Dockerfile` |
+| Keeper | oracleSystem `v3`, hosted as Fly app `poppie-arb-keeper` since 2026-12-18 (`deploy/fly.toml`, `deploy/Dockerfile`): one long-lived process on one machine with one volume, pushes every 30 min, keeps state in `/data/state.json`, serves `/status` and `/healthz` on Fly's private network. Profile `arbitrum-c`, tier `test`. Live Data Streams through dev keys. The first push priced 61 names in one transaction. The v2 keeper (a batch job, Fly app of the same name) ran from 2026-12-04 to 2026-12-18 |
+| Keeper signer | Local key (`KEEPER_PRIVATE_KEY`, a Fly secret). The GCP KMS signer is implemented and tested, not deployed. The v2 `kms-emu` is gone |
+| Second source | None: the test tier runs with `stock_gate: off`. The v2 `vendor-emu` echo is gone |
+| RPC | The public arb1 RPC (`POPPIE_RPC_URL`), with a 1M-block `eth_getLogs` range. Alchemy's free tier caps `eth_getLogs` at 10 blocks (live finding, 2026-12-18), so it is not used |
+| Operator commands | `fly ssh console -C "/poppie state hold --label rAAPL --operator NAME --reason WHY"` (the image has no shell); `poppie state show`, `release`, `halt`, `unhalt`, `clear-trip`, `clear-delisted`, `calendar-add` |
+| Local fallback | Run `bin/poppie` against an anvil fork of Arbitrum (oracleSystem README, "Running"). **Never run it against the live chain with the instance's keeper key while the Fly machine runs:** they share one key |
+| Redeploy after keeper changes | From the oracleSystem root: `fly deploy . -c deploy/fly.toml --dockerfile deploy/Dockerfile --build-arg VERSION=$(git describe --always --dirty)` |
 | Admin UI | liteUi `v2` branch, `admin/` (https://poppie-arb-admin.fly.dev); `node scripts/sync-deployment.mjs` syncs it to the manifest |
 
 The keeper and the admin UI read C's addresses from copies of `deployments/arbitrum-c.json`.
 
 ## Known limits
 
-- **Second-source check disabled:** the echo always agrees with the primary, so the D11 gate checks nothing on C.
-- **Partial Data Streams entitlement** with dev keys (10 names unreadable, POP-106).
-- **One public RPC;** no paid log RPC, so a fresh Reality book bootstraps slowly (`../production/Keeper.md`, K-36).
+- **Second-source check disabled:** the keeper runs the test tier with `stock_gate: off`, so the D11 gate checks nothing on C (logged as `stock_gate_off`). Until 2026-12-18 the v2 echo emulator did the same by always agreeing.
+- **Data Streams on dev keys:** every listed name has readable session feeds since the 2026-12-19 probe (4 unused v8 all-hours feeds still 401; POP-106). The 10 names entitled last (AVGO GLD GLXY JPM KWEB PG SGOV VTI WMT XOM) are configured but not yet seeded. Report signatures are not verified (POP-123).
+- **One public RPC,** no quorum and no paid log RPC (`../production/Keeper.md`, K-71, K-72).
 - **Market hours only:** prices go stale outside priced sessions, so borrowing and liquidation revert, by design.
-- **First keeper run** on a fresh state logs `multiplier_bootstrapped` (Error). Expected.
-- **Not production:** EOA admins, no emergency governor or cap steward, test parameters, keeper state on a Fly volume, one manual calendar file.
+- **First keeper cycle** on a fresh state (`poppie state init --ack-bootstrap`) pages `multiplier_bootstrapped`. Expected.
+- **Not production:** EOA admins, no emergency governor or cap steward, test parameters, local signer key, keeper state on a Fly volume, calendar entries in that state entered by one operator, no second-person approval of operator commands.
 
 ## Data Streams dev keys
 
-- A dev set was received on 2026-12-02: a Data Streams user ID and HMAC secret, plus a Candlestick API key. They live in oracleSystem `.env` (gitignored, mode 600), mapped for the Go env provider (`pkg/secrets/env.go`) by `POPPIE_CHAINLINK_USER_SECRET`, `POPPIE_CHAINLINK_PASSWORD_SECRET` and `POPPIE_CHAINLINK_APIKEY_SECRET`. The file must use LF line endings: a trailing `\r` breaks authentication when shell scripts source it.
-- The login works through the production code path (`go test ./pkg/chainlink/ -run TestFetchLive -v -live`).
+- A dev set was received on 2026-12-02: a Data Streams user ID and HMAC secret, plus a Candlestick API key. They live in oracleSystem `.env` (gitignored, mode 600). The v3 keeper reads the user ID and secret as `STREAMS_USER_ID` and `STREAMS_SECRET` (Fly secrets on the hosted keeper); the Candlestick key is used only by `seed-prices.py`. The file must use LF line endings: a trailing `\r` breaks authentication when shell scripts source it.
+- The login works through the keeper's own code path: the hosted v3 keeper priced 61 names from live Data Streams on 2026-12-18.
 - An unentitled feed returns **HTTP 401**: entitlement, not a missing feed. Every name carries both its v11 session feeds and its v8 all-hours feed, and the keeper prices from whichever the keys can read.
 - The admin UI shared the keeper's key at first and caused Cloudflare 429s; production gives each consumer its own key (`../production/Keeper.md`, K-8).
 
@@ -99,5 +101,6 @@ The keeper and the admin UI read C's addresses from copies of `deployments/arbit
 
 ## History
 
+- **2026-12-18:** the keeper moved from the v2 batch job (every 30 min, separate binaries, `kms-emu`, `vendor-emu`) to oracleSystem `v3`, one long-lived process (POP-122).
 - **Instance A** (zero-contract stack, no hooks; 2026-11-25, commit `656bbda`) and **instance B** (P1–P5 demo; 2026-11-26, commit `b86cbf3`) were retired on 2026-12-03 (POP-102): funds recovered to the dev wallet, caps closed, oracle assets paused. Their addresses are in `deployments/archive/arbitrum-ab.json`; their write-ups and scripts are in git history (tag `pre-handoff-2026-12`).
 - Instance A recorded the first real borrow against an xStock wrapper (AAPLx, 2026-11-25). Instance B ran P1 and P2 on real EVK vaults for the first time, including the fee leg; C has run P1 since 2026-12-03.

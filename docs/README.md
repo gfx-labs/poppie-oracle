@@ -2,13 +2,33 @@
 
 Poppie v2 lends USDC on Euler V2 (Arbitrum One) against Reality rTokens. These docs are the recommended design and guidelines handed to the production team. They describe decided or implemented state only; open work is in Linear (project Euler v2, team Poppie). `production/` is the final recommendation; every other folder is rationale or evidence behind it.
 
+## Project posture: MVP, not production-ready
+
+The goal is a functional MVP and proof of concept handed to the production team. It is not meant to be 100% production-ready. The production team makes it production-ready mainly by swapping in paid tiers and real credentials, listed below. The reference keeper (oracleSystem `v3`) encodes this as two tiers: `test` starts with one WARN listing every relaxed guarantee; `production` refuses to start while any is missing (`poppie config validate --tier production` prints the list; `production/Keeper.md`, section 1).
+
+### MVP to production: what to swap
+
+| Component | Test-tier stand-in today | What production needs | Ticket |
+| --- | --- | --- | --- |
+| Keeper signer | Local key (`KEEPER_PRIVATE_KEY`) on Fly. The GCP KMS signer is implemented and tested, not deployed | A KMS HSM key on a dedicated key ring (K-56, K-59) | POP-119 |
+| Keeper state store | One `state.json` on a Fly volume (flock, generation compare-and-swap, snapshots kept 30 days) | A shared store with conditional writes and versioned backups: GCS (K-51) | POP-124 |
+| RPC | One public arb1 endpoint, no quorum. Alchemy's free tier caps `eth_getLogs` at 10 blocks | Paid RPCs: two or more with a quorum, and a paid log RPC (K-71, K-72) | POP-119 |
+| Second price source (D11) | None: `stock_gate: off` (D11 not enforced, logged). Alpha Vantage and Polygon clients exist in `internal/quotes` | One or two contracted real-time vendors, gate on, tolerances calibrated (K-15 to K-22) | POP-119, POP-118 |
+| Data Streams DON signature verification | Not verified (TLS and HMAC only) | Verification of report signatures (K-14) | POP-123 |
+| Paging | Discord webhook from the keeper | A paging tool with escalation, acknowledgement and an API (`production/Monitor.md`, section 8) | POP-119 |
+| Monitor and freeze service | Not built. Specified in `production/Monitor.md`. The F1 asset freeze runs in the keeper | Watcher, risk runner, alert router, intent registry, F2 freeze, and the choice of where the D21 trigger lives | POP-114, POP-119 |
+| Deploy roles | Dev wallet (EOA) holds every admin role on instance C | Safes and KMS keys for every role, deploy from a fresh EOA then hand-off (`production/Operations.md`, section 4) | POP-14 |
+| Calibration values | Placeholders in `production/Parameters.md` | Calibrated values from shadow data | POP-118 |
+| Counsel positions | Open | Positions recorded on the items in `production/Operations.md`, section 6.2 | POP-120 |
+| P1 audit | Not audited | Audit findings closed before launch | POP-100 |
+
 ## Launch configuration (decided)
 
 - One Reality USDC hub (D20); the audited v1 oracle and adapter (tag `v1-bsc`), redeployed unchanged; stock Euler.
 - P1 `HubGuard` on the hub (D19): hourly borrow limit, guardian pause, borrower screening; fee 0 (D16); flash loans off.
 - Escrows on the stock hook config `(address(0), OP_SKIM)`; no Euler Earn; no timelocks (D12, D13).
 - Oracle Safe for the oracle admin; `MS_OPS` through `GovernorAccessControlEmergency`; one KMS keeper key with a standby (D12–D14).
-- D21 automated freeze: specified, not yet built.
+- D21 automated freeze: the asset freeze (F1) is built in the reference keeper (in-process), not in a monitor; the monitor and the control freeze (F2) are specified, not built (`production/Monitor.md`, section 5).
 - Exit through third parties via Reality's RFQ (CoW, 0x, 1inch Fusion, UniswapX) and the Uniswap pools; no KYB redemption and no Poppie liquidator (D9).
 - Deploy with the current scripts from a fresh EOA, then hand every role to the KMS keys and Safes (`production/Operations.md`, section 4).
 - xStocks and other issuers parked (POP-72); P2 escrow guard parked; the P3–P5 hardening contracts were deleted (git history, tag `pre-handoff-2026-12`).
@@ -29,14 +49,16 @@ Poppie v2 lends USDC on Euler V2 (Arbitrum One) against Reality rTokens. These d
 | Ticket | Scope |
 | --- | --- |
 | POP-118 | Calibration and launch values (every Placeholder in `production/Parameters.md`) |
-| POP-119 | Production keeper and monitor build: owner, repo and infrastructure, second-source vendors, RPCs, the D21 freeze service and amendments, paging, standby keeper, operator tools |
+| POP-119 | Production keeper and monitor build: owner, repo and infrastructure, second-source vendors, RPCs, the D21 freeze service and amendments (including where the D21 trigger lives), paging, standby keeper, operator tools |
+| POP-122 | Reference keeper v3 (oracleSystem `v3`): phased rewrite and soak on instance C |
+| POP-123 | Data Streams DON signature verification (K-14) |
+| POP-124 | GCS keeper state store (K-51) |
 | POP-120 | Counsel items: screening, lender screening, account freeze, claims, non-US securities, disclosures, tax, Reality's entity and custody |
 | POP-14 | Deploy and listing scripts: governor deploy path, `CheckConfig` invariants, hub-list scripts and two-hub fork test, KMS deploy |
-| POP-99 | Reality gaps in the reference keeper (K-29, K-35, K-37, K-38, K-40) |
+| POP-99 | Reality gaps in the reference keeper (K-29, K-35, K-38) |
 | POP-100, POP-33 | P1 audit (Euler funding) and P1 at launch |
-| POP-70 | Exit-route evidence (executed fill at size, repeats, weekends) |
-| POP-106, POP-108 | Data Streams entitlements; 24/5 alignment |
-| POP-107, POP-96 | Reality follow-ups; registry open-action cancels |
+| POP-106 | Data Streams production asks (24/7 product, rate limit, subscription dates); every listed name is readable on the dev key |
+| POP-107, POP-96 | Reality follow-ups (including executed-fill and weekend exit evidence); registry open-action cancels |
 | POP-98 | Test instance C |
 | POP-110 | Post-quantum keeper account and Safe owners |
 | POP-111 | rToken limit orders in the app |
@@ -60,11 +82,11 @@ Poppie v2 lends USDC on Euler V2 (Arbitrum One) against Reality rTokens. These d
 - `src/peripheral/capability/`: P1 (`HubGuard.sol`, `hub/`) and the parked P2 (`EscrowGuard.sol`, `escrow/`); `src/peripheral/pq/`: `KeeperAccount` (not deployed).
 - `test-peripheral/` (`FOUNDRY_PROFILE=peripheral`); `eval/` (evaluation suites behind `evidence/Contracts.md`); `test-arb/` (`FOUNDRY_PROFILE=arb-lending`).
 - `script-lending/`: deploy (`DeployV2Arb`), listing (`ListRealityArb`), `CheckConfig`. `script/arbitrum/`: test-instance and analysis tools.
-- oracleSystem `v2` (github.com/jbarber13/poppieKeeper): the reference keeper and test tooling (`V2.md` there). liteUi `admin/`: the test admin UI. Both are reference implementations, not the production build.
+- oracleSystem branch `v3` (github.com/jbarber13/poppieKeeper): the reference keeper, one Go process (`cmd/poppie`, `internal/keeper`; README there). liteUi `admin/`: the test admin UI. Both are reference implementations, not the production build.
 
 ## Test instance C
 
-Instance C has run on Arbitrum One since 2026-12-03 and runs the launch configuration as stage S1 since 2026-12-11: P1 on the hub, the stock skim block on 89 escrows, 83 Reality names listed and 73 seeded, the reference keeper hosted with live Data Streams. Instances A and B were retired on 2026-12-03. Details: `evidence/TestInstanceC.md`.
+Instance C has run on Arbitrum One since 2026-12-03 and runs the launch configuration as stage S1 since 2026-12-11: P1 on the hub, the stock skim block on 89 escrows, 83 Reality names listed and 73 seeded, the reference keeper hosted with live Data Streams (oracleSystem `v3` since 2026-12-18). Instances A and B were retired on 2026-12-03. Details: `evidence/TestInstanceC.md`.
 
 ## IDs
 
@@ -75,5 +97,5 @@ Instance C has run on Arbitrum One since 2026-12-03 and runs the launch configur
 ## Conventions
 
 - Dates are UTC, ISO format.
-- Values cite their source: a manifest key, a `file:line` in this repo, or a file and function in oracleSystem `v2`.
+- Values cite their source: a manifest key, a `file:line` in this repo, or a file and function in oracleSystem `v3`.
 - No open questions in docs: an item that depends on a third party or a later decision names its Linear ticket.
