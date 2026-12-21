@@ -124,7 +124,7 @@ Each item is a recommendation with its reason. We recommend treating all of them
 | 2 | **Parameters set, each with its rationale recorded:** per-name LTVs and supply caps, hub borrow cap, P1 hourly limit and window, breaker and cumulative cap, `maxPriceAge`, anchor window, max liquidation discount, IRM, interest fee, steward factor and interval, `maxPauseDuration` and `MAX_FEE_BPS` (immutable in P1; fixed before its audit) | `Parameters.md` gives the method; calibration: POP-118 |
 | 3 | **The configuration check passes with no DIFF and no UNSET** (`STRICT=1`) against `deployments/arbitrum-prod.json`, and the items it does not check are read back (section 3.2) | The manifest is the reviewed expected state. Instance C stage S1 is the live reference: hub on P1, 89/89 escrows on the stock skim block, `CHECKED 1699 DIFF 0` (`../evidence/TestInstanceC.md`) |
 | 4 | **Emergency-role checks B1–B3 rerun on the governor actually deployed** (`GovernorAccessControlEmergencyV2`, deployed directly) | `tenderly-gov-checks.py` passed 11 cases on a factory-deployed governor (`../evidence/TenderlyAnalysis.md`, "Governance and listing batches"). Deploy path: POP-14 |
-| 5 | **Keeper prices from real vendors with D11 enforced.** A real second source and `stock_gate` on; tolerance calibrated per session; Data Streams entitlement for every listed feed (POP-106) and report signatures verified (POP-123); several RPC providers with a quorum; sequencer gate on; `isDelisted()` read every cycle; profile reviewed against the manifest (K-74); KMS signer; shared state store (POP-124); one active key, standby provisioned. `poppie config validate --tier production` passes | `Keeper.md`, section 1. Instance C runs the test tier with the stock gate off, so the gate has never checked anything in testing (`../evidence/TestInstanceC.md`, "Known limits") |
+| 5 | **Keeper prices from real vendors with D11 enforced.** A real second source and `stock_gate` on; tolerance calibrated per session; Data Streams entitlement for every listed feed (POP-106) and report signatures verified (POP-123); two or more RPC providers with a quorum (three recommended); sequencer gate on; `isDelisted()` read every cycle; profile reviewed against the manifest (K-74); KMS signer; shared state store (POP-124); one active key, standby provisioned. `poppie config validate --tier production` passes | `Keeper.md`, section 1. Instance C runs the test tier: the stock gate is on for the regular session only (Alpaca IEX, placeholder tolerance 1% and quote age 5 min), with a three-endpoint read quorum and verified report signatures; it has no KMS signer, no GCS state store and no extended-hours or overnight second source (`../evidence/TestInstanceC.md`, "Known limits") |
 | 6 | **Monitor page-level alerts live and tested; D21 freeze live and staged.** The freeze service holds its roles and ETH. The intent registry works. Every security alert has been fired on a fork from the 18 staged events (`script/arbitrum/tenderly-alert-fixtures.py`) and reached the rota | With no timelocks, these alerts and the freeze are the main defence against a compromised key (`Monitor.md`) |
 | 7 | **Runbooks rehearsed on a fork or Tenderly VNet, results recorded:** full-wipe recovery (about 12M gas at 500 names); keeper failover to the standby key; Reality delisting wind-down (impersonate Reality's admin Safe `0xE656…BcBB`, call `delist()`, RE-20); P1 pause and unpause; all-ops disable and P1 re-install; reserve repay; a D21 false positive and its recovery. Record each drill's time to freeze (R8) | `../design/Design.md`, "If an address is compromised" |
 | 8 | **P1 audit findings closed** | P1 is in the borrow path at launch (D19); audit: POP-100, POP-33 |
@@ -172,6 +172,8 @@ After hand-off, for each batch:
 5. **`MS_OPS`:** adapter `registerBase(token, 18)`; router `govSetConfig(token, USD, adapter)`; router `govSetResolvedVault(escrow, true)`; hub `setLTV(escrow, borrowLTV, liqLTV, 0)` at the band's launch LTV; escrow `setCaps` to small finite caps. The escrows are created beforehand from Euler's factory with hook config `(address(0), OP_SKIM)` and governor admin set to the governor.
 6. Update the manifest and rerun the configuration check.
 
+**Seeding while the keeper runs.** The keeper's D21 F1 freeze acts on every `AdminPriceForced` on an unpaused asset, and `configureAssets` creates an unpaused asset, so a newly seeded name is frozen: the keeper pauses it (`emergency_pause_sent`) and holds it, at most 5 pauses per hour (beyond that `emergency_pause_rate_limited` pages and nothing is sent). Either pause the asset first, so `adminSetPrice` is a re-seed that triggers nothing, or, after the keeper pauses it, re-seed while it is paused. Then release the hold with `poppie state release` and the keeper's next push unpauses the asset. Steps: R2 (`Keeper.md`, K-64, K-65). This happened on instance C when the previously unseeded names were seeded on 2026-12-21 (`../evidence/TestInstanceC.md`).
+
 ## 5. On-call practice
 
 ### 5.1 What the rota covers
@@ -179,7 +181,7 @@ After hand-off, for each batch:
 | Duty | When | Who must be reachable |
 | --- | --- | --- |
 | Security pages (D21 fired, unmatched `AdminPriceForced`, control changes, KMS tamper, Reality control changes) | 24/7 | Incident lead, one Emergency Safe owner, Oracle Safe threshold, and a path to `MS_OPS` threshold within 1 h |
-| Gap fixes (`adminSetPrice`) | Priced sessions: 04:00–20:00 ET weekdays (the sessions a second source covers today, D11) | Oracle Safe threshold, plus one spare |
+| Gap fixes (`adminSetPrice`) | Priced sessions: 04:00–20:00 ET weekdays (the sessions a production second source must cover, D11; instance C prices the regular session only) | Oracle Safe threshold, plus one spare |
 | Keeper and vendor pages (skips, halt latch, second sources down, Data Streams down) | Priced sessions; low-severity outside | Keeper operator |
 | Reality notices and registry anomalies | Business hours; pages 24/7 | Incident lead |
 | Daily risk batch (`MS_OPS`) | Business hours | `MS_OPS` threshold |
@@ -384,7 +386,7 @@ export ORACLE_SAFE=0x… MS_OPS=0x… EMERGENCY_SAFE=0x… RESERVE_SAFE=0x…
 - **Trigger:** every cycle exits at once with `halted` (page), and the monitor reports the latch. The latch trips after 3 consecutive run-level failures (profile `keeper.halt_failure_streak`, 3; oracleSystem `internal/state/state.go` `State.RecordFailure`), or when a person runs `poppie state halt`. Run-level failures include RPC, signer, no chunk landing, keeper-address mismatch and low balance (`Keeper.md`, K-44). Unreadable keeper state is not a failed cycle: the keeper does not start (K-52).
 - **Goal:** pushes resume only once the cause is fixed.
 - **Who:** keeper operator.
-- **Steps** (reference tooling `poppie state ...`; the latch is the `halt` field of `state.json` on the Fly volume; on Fly prefix each command with `fly ssh console -C "/poppie ..."`):
+- **Steps** (reference tooling `poppie state ...`; the latch is the `halt` field of the keeper state (`state.json`; on C a file on the Fly volume); on Fly prefix each command with `fly ssh console -C "/poppie ..."`):
   1. `poppie state show` shows the halt reason, time and failure streak.
   2. Fix the cause: RPC, KMS signing or timeout, low keeper balance, no chunk landing, or keeper-address mismatch. **An unexplained keeper-address mismatch may mean the keeper slot was changed: go to R5.**
   3. `poppie state unhalt --operator NAME --reason WHY`. The running service applies it within seconds and pushes resume on the next cycle.
@@ -469,7 +471,7 @@ Background: Reality's admin Safe can execute a registry action from 24 h before 
 ### R14. All second sources down
 
 - **Trigger:** `M-x (every second source unavailable during a priced session)`.
-- **Steps:** the keeper fails closed: no push without a fresh agreeing quote. Escalate to the vendors; switch the keeper's configuration to the backup vendor if one is contracted (Keeper.md). **Never** point the second source at the primary or an echo, and never remove it to "unblock" pushes: a keeper with no second source refuses to start (`no_second_sources`).
+- **Steps:** the keeper fails closed: no push without a fresh agreeing quote. Escalate to the vendors; switch the keeper's configuration to the backup vendor if one is contracted (Keeper.md). **Never** point the second source at the primary or an echo, and never remove it to "unblock" pushes: a keeper with the gate on and no second source configured fails every cycle with `no_second_sources`, trips the halt latch on the third, and in the production tier refuses to start.
 
 ### R15. P1 guardian pause and unpause
 

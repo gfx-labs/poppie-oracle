@@ -4,17 +4,17 @@ Poppie v2 lends USDC on Euler V2 (Arbitrum One) against Reality rTokens. These d
 
 ## Project posture: MVP, not production-ready
 
-The goal is a functional MVP and proof of concept handed to the production team. It is not meant to be 100% production-ready. The production team makes it production-ready mainly by swapping in paid tiers and real credentials, listed below. The reference keeper (oracleSystem `v3`) encodes this as two tiers: `test` starts with one WARN listing every relaxed guarantee; `production` refuses to start while any is missing (`poppie config validate --tier production` prints the list; `production/Keeper.md`, section 1).
+The goal is a functional MVP and proof of concept handed to the production team. It is not meant to be 100% production-ready. The production team makes it production-ready mainly by swapping in paid tiers and real credentials, listed below. The reference keeper (oracleSystem `v3`) encodes this as two tiers: `test` starts with one WARN listing every relaxed guarantee; `production` refuses to start while any is missing (`poppie config validate --tier production` prints the list; `production/Keeper.md`, section 1). Instance C runs the second source (regular session), the read quorum and DON signature verification; the GCS state store and the KMS signer are implemented and not deployed there.
 
 ### MVP to production: what to swap
 
 | Component | Test-tier stand-in today | What production needs | Ticket |
 | --- | --- | --- | --- |
 | Keeper signer | Local key (`KEEPER_PRIVATE_KEY`) on Fly. The GCP KMS signer is implemented and tested, not deployed | A KMS HSM key on a dedicated key ring (K-56, K-59) | POP-119 |
-| Keeper state store | One `state.json` on a Fly volume (flock, generation compare-and-swap, snapshots kept 30 days) | A shared store with conditional writes and versioned backups: GCS (K-51) | POP-124 |
-| RPC | One public arb1 endpoint, no quorum. Alchemy's free tier caps `eth_getLogs` at 10 blocks | Paid RPCs: two or more with a quorum, and a paid log RPC (K-71, K-72) | POP-119 |
-| Second price source (D11) | None: `stock_gate: off` (D11 not enforced, logged). Alpha Vantage and Polygon clients exist in `internal/quotes` | One or two contracted real-time vendors, gate on, tolerances calibrated (K-15 to K-22) | POP-119, POP-118 |
-| Data Streams DON signature verification | Not verified (TLS and HMAC only) | Verification of report signatures (K-14) | POP-123 |
+| Keeper state store | The file store: one `state.json` on a Fly volume (flock, generation compare-and-swap, snapshots kept 30 days). The GCS store is implemented in the reference (generation preconditions; bucket `poppie-keeper-state` with versioning and a 30-day noncurrent lifecycle, smoke-tested); C is not switched to it | The GCS store, which the production tier requires (K-51) | POP-124 |
+| RPC | The read quorum is implemented in the reference. C runs three free endpoints (arb1, publicnode, drpc) with the log scan on arb1, the only free endpoint that serves the keeper's log filter (100k blocks) | Paid providers: two or more independent with a quorum (three recommended), and a paid log RPC (K-71, K-72) | POP-119 |
+| Second price source (D11) | Alpaca free IEX feed, gate on for the regular session only (tolerance 1%, max quote age 5 min, placeholders). Extended hours and overnight are planned skips: IEX trades 08:00-17:00 ET | One or two contracted real-time vendors that cover the priced sessions, tolerances calibrated (K-15 to K-22) | POP-119, POP-118 |
+| Data Streams DON signature verification | Implemented in the reference: off-chain ECDSA, f+1 distinct signers from the Arbitrum verifier proxy config (K-14) | Nothing to swap: the production tier refuses to start without it | POP-123 |
 | Paging | Discord webhook from the keeper | A paging tool with escalation, acknowledgement and an API (`production/Monitor.md`, section 8) | POP-119 |
 | Monitor and freeze service | Not built. Specified in `production/Monitor.md`. The F1 asset freeze runs in the keeper | Watcher, risk runner, alert router, intent registry, F2 freeze, and the choice of where the D21 trigger lives | POP-114, POP-119 |
 | Deploy roles | Dev wallet (EOA) holds every admin role on instance C | Safes and KMS keys for every role, deploy from a fresh EOA then hand-off (`production/Operations.md`, section 4) | POP-14 |
@@ -51,11 +51,11 @@ The goal is a functional MVP and proof of concept handed to the production team.
 | POP-118 | Calibration and launch values (every Placeholder in `production/Parameters.md`) |
 | POP-119 | Production keeper and monitor build: owner, repo and infrastructure, second-source vendors, RPCs, the D21 freeze service and amendments (including where the D21 trigger lives), paging, standby keeper, operator tools |
 | POP-122 | Reference keeper v3 (oracleSystem `v3`): phased rewrite and soak on instance C |
-| POP-123 | Data Streams DON signature verification (K-14) |
-| POP-124 | GCS keeper state store (K-51) |
+| POP-123 | Data Streams DON signature verification (K-14); implemented in the reference |
+| POP-124 | GCS keeper state store (K-51); implemented in the reference, instance C still on the file store |
 | POP-120 | Counsel items: screening, lender screening, account freeze, claims, non-US securities, disclosures, tax, Reality's entity and custody |
 | POP-14 | Deploy and listing scripts: governor deploy path, `CheckConfig` invariants, hub-list scripts and two-hub fork test, KMS deploy |
-| POP-99 | Reality gaps in the reference keeper (K-29, K-35, K-38) |
+| POP-99 | Reality gaps in the reference keeper: dividend cross-check (K-38) and Ethereum support (K-40). Action-change alert (K-29) and reorg handling (K-35) are implemented |
 | POP-100, POP-33 | P1 audit (Euler funding) and P1 at launch |
 | POP-106 | Data Streams production asks (24/7 product, rate limit, subscription dates); every listed name is readable on the dev key |
 | POP-107, POP-96 | Reality follow-ups (including executed-fill and weekend exit evidence); registry open-action cancels |
@@ -86,7 +86,7 @@ The goal is a functional MVP and proof of concept handed to the production team.
 
 ## Test instance C
 
-Instance C has run on Arbitrum One since 2026-12-03 and runs the launch configuration as stage S1 since 2026-12-11: P1 on the hub, the stock skim block on 89 escrows, 83 Reality names listed and 73 seeded, the reference keeper hosted with live Data Streams (oracleSystem `v3` since 2026-12-18). Instances A and B were retired on 2026-12-03. Details: `evidence/TestInstanceC.md`.
+Instance C has run on Arbitrum One since 2026-12-03 and runs the launch configuration as stage S1 since 2026-12-11: P1 on the hub, the stock skim block on 89 escrows, 84 Reality names listed and 83 seeded, the reference keeper hosted with live Data Streams, the stock gate on for the regular session, a three-endpoint read quorum and DON signature verification (oracleSystem `v3` since 2026-12-18). Instances A and B were retired on 2026-12-03. Details: `evidence/TestInstanceC.md`.
 
 ## IDs
 
