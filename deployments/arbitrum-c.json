@@ -247,6 +247,23 @@
           "band": "C"
         },
         {
+          "symbol": "rABNB",
+          "ticker": "ABNB",
+          "issuer": "reality",
+          "asset": "0xf6e17746aa392d659eb4d4ffdc5b86f2b02397a7",
+          "token": "0xf6e17746aa392d659eb4d4ffdc5b86f2b02397a7",
+          "feeds": {
+            "reg": "0x000bea308b7c6dd6f1f3030ad924fe84f8c97bc62c00f11bc2be57f386e26648",
+            "ext": "0x000b2cc91fc953494e00c435a08a3c45a5be72e2fdb58a7a1d66595e392b8ece",
+            "on": "0x000b5f775d55fa0c29b0671568ffe8c75fbfa61af5d3a337bc37ebc41674a326",
+            "single": ""
+          },
+          "feedV8": "",
+          "escrow": "0x7BFCE33fB6abA9712c9467343b48b33112170659",
+          "seeded": true,
+          "band": "C"
+        },
+        {
           "symbol": "rADBE",
           "ticker": "ADBE",
           "issuer": "reality",
@@ -396,7 +413,7 @@
           },
           "feedV8": "0x0008d359fc8ab7c6fd7e2d0ae118650a378980a8762b74de2b354ac60bbd3ddc",
           "escrow": "0x53Bb224538cAfA2Ef5dfFdce12aDb2458cC1B217",
-          "seeded": false,
+          "seeded": true,
           "band": "C"
         },
         {
@@ -719,7 +736,7 @@
           },
           "feedV8": "0x000802acecf3ee05bc33c0af01b9fcc6b6fa6b4fdcbfe84d7bebedf81e193f76",
           "escrow": "0x50920d9D0FAbAd9E2A35483EDc085241259Af943",
-          "seeded": false,
+          "seeded": true,
           "band": "C"
         },
         {
@@ -736,7 +753,7 @@
           },
           "feedV8": "0x000897d41afa91e483baed7e83520eab8ff6b1a43fb579bfac752eed9e171838",
           "escrow": "0xC11a6A1cDb8881CCF0bc9676ebD9014599717B1f",
-          "seeded": false,
+          "seeded": true,
           "band": "C"
         },
         {
@@ -906,7 +923,7 @@
           },
           "feedV8": "0x00085461dd54673840cb926c7389bc290cc8927e88b1667c790c7b281b6f9de6",
           "escrow": "0x25c42a30945D631aB27006E180A63eF3BA80C487",
-          "seeded": false,
+          "seeded": true,
           "band": "C"
         },
         {
@@ -1178,7 +1195,7 @@
           },
           "feedV8": "0x0008bdecf44da90ca5f4406c149ea39aea5dedc0fbb00f28b93a5c7f84469121",
           "escrow": "0x7a51DBb504Ac6054ed2e59edd6A286C4092d4731",
-          "seeded": false,
+          "seeded": true,
           "band": "C"
         },
         {
@@ -1280,7 +1297,7 @@
           },
           "feedV8": "",
           "escrow": "0xDb3A463814620117D19937c8c7FfdB779f419f68",
-          "seeded": false,
+          "seeded": true,
           "band": "C"
         },
         {
@@ -1569,7 +1586,7 @@
           },
           "feedV8": "0x0008bffa636b91f8aa6feae06c233c0b04010db7cdade6ff5c5e78ffae4668fe",
           "escrow": "0x17786c6cFCe7913802eE7B1124331c4eb5E555ef",
-          "seeded": false,
+          "seeded": true,
           "band": "C"
         },
         {
@@ -1603,7 +1620,7 @@
           },
           "feedV8": "0x0008c58fdc9dd482e56d1682e9d87de321bc4c56b755c97b9d2972957d334b5c",
           "escrow": "0xF7AcFb3c9F2c195bA0143638970a59359e7f2D2B",
-          "seeded": false,
+          "seeded": true,
           "band": "C"
         },
         {
@@ -1620,7 +1637,7 @@
           },
           "feedV8": "0x0008952e6784f1c5f0d02c64b6c42f02dbd065ac684d7fd38eb4f7b3dc736a91",
           "escrow": "0xA4b0d402e7CDEf1aA52D5176AEADeCA34e8De13c",
-          "seeded": false,
+          "seeded": true,
           "band": "C"
         }
       ]
