@@ -2,7 +2,7 @@
 
 This document specifies what the production monitor must watch, how it classifies and delivers what it sees, and how its freeze service tightens the market with no human step (D21). With no timelocks and no P3–P5 at launch (D12, D13, D19), these alerts and the freeze are the main defence against a compromised Oracle Safe, `MS_OPS` or keeper key. Thresholds come from `Parameters.md`; responses are the runbooks R1–R22 in `Operations.md`, section 7; keeper behaviour and its codes are in `Keeper.md`. The rationale is `../design/Design.md` ("Risk metrics", "Pauses", "If an address is compromised", D12–D15, D21) and `../design/P1-HubGuard.md`.
 
-**Status:** guideline for the production build. Reference implementation: oracleSystem branch `v3` (github.com/jbarber13/poppieKeeper) holds the keeper only (`internal/keeper`, `internal/alert`, `internal/decide`; the keeper's log codes are `Keeper.md`, section 3); test fixtures are in `../evidence/data/tenderly/alert-fixtures.json` (18 staged events, `script/arbitrum/tenderly-alert-fixtures.py`). The v1 BSC monitor and its alert relay were removed from oracleSystem in v3 (commit `8149ac4`; they remain in its git history) and section 7 is written against them. The monitor is not built: the production team builds the watcher, risk runner, alert router, intent registry and the freeze service's F2 from this spec (POP-119; a reference prototype is POP-114). The F1 asset freeze is built in the reference keeper, in-process (section 5.5); the on-chain behaviour the freeze relies on is fork-verified (section 5.6). Drift between the manifest and the chain is checked by `script-lending/CheckConfig.s.sol` and this monitor (M-17), not by the keeper (`Keeper.md`, K-75).
+**Status:** guideline for the production build, with a built reference. The monitor and the freeze service are built as a reference and run on instance C: oracleSystem branch `v3` (github.com/jbarber13/poppieKeeper), `cmd/monitor`, `internal/monitor` (watcher, catalogue, state diff, router, cursor store) and `internal/freeze` (section 5.12). Results: `../arbitrumTest/Monitor.md`. It is not the production build: section 8.1 lists what the receiving team still builds (POP-119; the reference is POP-114). The keeper is unchanged (`internal/keeper`, `internal/alert`, `internal/decide`; its log codes are `Keeper.md`, section 3) and the F1 asset freeze stays in the keeper, in-process (section 5.5); the on-chain behaviour the freeze relies on is fork-verified (section 5.6). Known gap: the M-68 diff also pages while a freeze incident is open (POP-129). Test fixtures are in `../evidence/data/tenderly/alert-fixtures.json` (18 staged events, `script/arbitrum/tenderly-alert-fixtures.py`). The v1 BSC monitor and its alert relay were removed from oracleSystem in v3 (commit `8149ac4`; they remain in its git history) and section 7 is written against them. Drift between the manifest and the chain is checked by `script-lending/CheckConfig.s.sol` and this monitor (M-17), not by the keeper (`Keeper.md`, K-75).
 
 ## 1. Scope and posture
 
@@ -26,6 +26,8 @@ The monitor must run as a separate service from the keeper, in its own service a
 | **Alert router** | Severity, dedup, delivery to the paging tool and the chat channel | Continuous | No |
 | **Intent registry** | Stores intents registered by ops before a Safe transaction is signed (section 5.3) | — | No |
 
+Reference (section 5.12): the watcher, freeze service, alert router and cursor store are built in `cmd/monitor`, one process with no keeper key (it refuses to start with one). The risk runner and the intent registry are not built (section 8.1).
+
 The watcher and the freeze service should be small and separately reviewed: they are on the security path. The risk runner can share code with the keeper's readers (`internal/issuer`, `internal/reality` in the reference) but not its process.
 
 **Redundancy.** Run two freeze-service instances on different infrastructure and RPC providers, each with **its own** guardian key and its own `CAPS_EMERGENCY_ROLE` key (both roles allow several holders). Reasons: two instances on one key would race the nonce; with separate keys both can act, and a second pause is harmless (P1 `pause` only extends and does not revert when it doesn't extend, `HubGuardianPause.sol:22-31`). `Operations.md`, section 2.1, uses this layout.
@@ -34,7 +36,7 @@ The watcher and the freeze service should be small and separately reviewed: they
 
 | Source | What | Notes |
 | --- | --- | --- |
-| Event logs | Every contract in Appendix A, plus the Safes and Reality's token, beacon and registry | Read from at least two RPC providers; accept a log once any provider returns it (alerting fails open); a disagreement on state reads is itself an alert (M-86) |
+| Event logs | Every contract in Appendix A, plus the Safes and Reality's token, beacon and registry | Read from every endpoint as a union (alerting fails open), accepted only from endpoints that hold the range end at the quorum hash. Quorum reads return at a strict majority with a per-endpoint deadline (5 s); a disagreement on state reads is itself an alert (M-86) |
 | State reads (multicall) | Oracle `getAssetConfig`, `admin`, `pendingAdmin`, `keeper`, `maxPriceAge`, `anchorWindow`; adapter `getBaseInfo`, `admin`; router `getConfiguredOracle`, `resolvedVaults`, `governor`; hub and escrow `hookConfig`, `caps`, `LTVList`, `LTVFull`, `interestFee`, `interestRateModel`, `configFlags`, `feeReceiver`, `maxLiquidationDiscount`, `governorAdmin`, `totalBorrows`, `cash`, `totalAssets`; P1 `cfg(hub)`, `debtCap`, `hasRole`; governor `hasRole`; Safe `getOwners`, `getThreshold`, modules, guard; Reality `isDelisted`, `uiMultiplier`, `rebaseIndex`, `actionOracle`, beacon `implementation`, registry window | Use Multicall3 and direct reads. **Never `VaultLens.getVaultInfoFull`**: at 500 collaterals it costs about 51M gas, above many nodes' `eth_call` cap (B9; `../design/Design.md`, "Hubs") |
 | Per-account reads | `evc.getCollaterals`, `evc.getAccountOwner`, escrow `balanceOf` and `convertToAssets`, hub `debtOf`, `accountLiquidity(account, true)` | Accounts are indexed from hub `Borrow`, `Repay` and `Liquidate` events. Compute health off-chain from balances and the oracle's stored `lastPrice` too, because `accountLiquidity` reverts when a collateral price is stale or paused, which would blind the monitor exactly when it matters |
 | Keeper logs | Structured logs (`error_kind`, `skip_streak`, `asset`) | Codes catalogued in `Keeper.md`; section 4.2 lists the page-level ones |
@@ -44,13 +46,15 @@ The watcher and the freeze service should be small and separately reviewed: they
 | GCP audit logs | KMS, IAM, Cloud Run, service-account events for the keeper, freeze and steward keys | New policies for the production GCP project; the v1 log-based policies were removed from oracleSystem in v3 (git history) |
 | External feeds | Chainlink L2 sequencer uptime feed `0xFdB6…697D` (reference: profile `sequencer_feed`, `internal/profile/profiles/arbitrum-c.json`); Chainlink USDC/USD on Arbitrum (address: POP-119); USDC `balanceOf(0x0c4d7e3b3e85a27fb8d0397ff3be3041f706431e)` (Reality RFQ payout EOA, RE-20) | |
 
+**Free-tier RPC on instance C.** The log scan uses Alchemy free (10-block range limit) and arb1 as log endpoints. publicnode refuses the 182-address filter (maximum 10 addresses), so it is a read-quorum endpoint only. A paid log RPC that accepts the full filter stays in POP-119.
+
 ### 2.3 Cadence
 
 | Class | Cadence | Why |
 | --- | --- | --- |
-| Security events (sections 4.1, 4.3–4.9) | Every block: a log subscription on each provider, plus `eth_getLogs` polling every 2 s as backstop, deduplicated by (tx hash, log index) | D21 must act in seconds; Arbitrum makes about four blocks a second |
-| Cursor | Persist the last fully scanned block. **On restart, resume from the cursor; if it is missing, scan from the deployment block or page** | The v1 monitor fell back to a fixed lookback when its cursor was unreadable, which can silently skip events (removed from oracleSystem in v3). The v3 keeper's follower keeps a block-hash cursor in its state and refuses to start without state (`Keeper.md`, K-53) |
-| Reorgs | Act on first sight (freeze actions are tighten-only and idempotent); re-verify at L1 finality and annotate the incident | Waiting for finality costs minutes; a reorged trigger only causes a false positive |
+| Security events (sections 4.1, 4.3–4.9) | Every block: `eth_getLogs` polling every 1 s from the cursor on every endpoint (a log subscription may be added), deduplicated by (tx hash, log index) | D21 must act in seconds; Arbitrum makes about four blocks a second |
+| Cursor | Persist the last fully scanned block (compare-and-swap state). **On restart, resume from the cursor. With no cursor the monitor refuses to start** until an operator runs `monitor state init --from-deploy`, or `--from-head --ack-bootstrap` with operator and reason. No fixed lookback | The v1 monitor fell back to a fixed lookback when its cursor was unreadable, which can silently skip events (removed from oracleSystem in v3). The v3 keeper's follower keeps a block-hash cursor in its state and refuses to start without state (`Keeper.md`, K-53) |
+| Reorgs | Own pin depth `pin_depth` (default 2; the keeper's is 20). Act on first sight (freeze actions are tighten-only and idempotent); a reorg deeper than the pin is rewound and rescanned | Waiting for finality costs minutes; a reorged trigger only causes a false positive. A 20-block pin failed the detect budget in the first measured run (`../arbitrumTest/Monitor.md`) |
 | Full expected-state diff | Every 10 min, and after every event that touches the state | Catches anything a missed log hides |
 | Risk metrics and positions | Every 5 min and after each `PricesRefreshed` | Matches the keeper's 30-minute push cadence with margin |
 | Reality API | Hourly (Reality's recommendation) | |
@@ -62,12 +66,12 @@ The watcher and the freeze service should be small and separately reviewed: they
 The monitor diffs the chain against two reviewed files kept in the same repository:
 
 - **The deployment manifest** `deployments/arbitrum-prod.json` (`Operations.md`, section 3.2). It holds the contract addresses; the `roles` block (oracle admin and keeper, adapter admin, router governor, vault governor, the interest and origination fee receivers, and the P1 `DEFAULT_ADMIN_ROLE`, `GUARDIAN_ROLE` and `DENYLISTER_ROLE` holders); the oracle's `maxPriceAge` and `anchorWindow`; the IRM and P1 immutables; the bands (LTVs, breaker, cumulative cap); per hub the hook ops, escrow hook, caps, interest fee, liquidation discount, cool-off, fee receiver, P1 `setHub` values and default band; and per collateral the token, feeds, escrow, band, seeded flag and cap. `script-lending/CheckConfig.s.sol` diffs it against the chain; the manifest is its input, not its output.
-- **A monitor configuration file** for what the manifest does not hold: governor emergency-role holders and the cap steward; Safe owners, thresholds, modules and guards; the freeze keys and the standby keeper key; `CFG_DONT_SOCIALIZE_DEBT` and P1 `debtCap` (0); per-name policy ceilings (band LTV ceiling, exit-depth cap); and Reality's beacon implementation, the registry per listed token and the execution window (1 day before, 120 days after).
+- **A monitor configuration file** for what the manifest does not hold: governor emergency-role holders and the cap steward; Safe owners, thresholds, modules and guards; the freeze keys (`guardian_keys` and cap keys) and the standby keeper key; `CFG_DONT_SOCIALIZE_DEBT` and P1 `debtCap` (0); per-name policy ceilings (band LTV ceiling, exit-depth cap); and Reality's beacon implementation, the registry per listed token and the execution window (1 day before, 120 days after).
 
 Rules:
 
 1. **A planned change is made by updating the expected state first,** through a reviewed change, then registering the Safe transaction hash (section 5.3). The monitor then sees the event, finds the new expected value, and alerts instead of paging or freezing.
-2. **Invariants hold whatever the files say:** every route to the Poppie adapter (or the fixed-rate oracle for USDC); no token as a resolved vault; P1 the hub's hook with repay (128) and liquidation (2048) never hooked; every cap finite (raw 0 is unlimited); escrow hooks `(0, 32)`; `pendingAdmin` zero outside a registered rotation. A violation pages, and for D21 control changes it freezes even if a file was edited.
+2. **Invariants hold whatever the files say:** every route to the Poppie adapter (or the fixed-rate oracle for USDC); no token as a resolved vault; P1 the hub's hook with repay (128) and liquidation (2048) never hooked; the hub's supply and borrow caps finite and each escrow's supply cap finite (raw 0 is unlimited; escrows have no IRM and cannot be borrowed, and C's live escrows have borrow cap raw 0, which is not a violation); escrow hooks `(0, 32)`; `pendingAdmin` zero outside a registered rotation. A violation pages, and for D21 control changes it freezes even if a file was edited.
 3. **Who can edit the files** must be a different set of people from any one Safe's signers, with a second reviewer. Reason: a planned-change exemption must not be grantable by the same people who sign the change.
 
 ## 3. Severity and delivery
@@ -96,7 +100,7 @@ Rules:
 
 ### 3.3 Time to page and to freeze
 
-- **`T_freeze`** (R8): `Parameters.md` section 2 recommends ≤ 5 min for automatic freezes and ≤ 30 min where a person must act. Recommended internal budget for the automatic path, from the triggering block: detect ≤ 5 s, decide ≤ 5 s, freeze transaction submitted ≤ 10 s, mined ≤ 30 s. So **p95 ≤ 60 s**, well inside 5 min. Measure it per trigger (section 5.11).
+- **`T_freeze`** (R8): `Parameters.md` section 2 recommends ≤ 5 min for automatic freezes and ≤ 30 min where a person must act. Recommended internal budget for the automatic path, from the triggering block: detect ≤ 5 s, decide ≤ 5 s, freeze transaction submitted ≤ 10 s, mined ≤ 30 s. So **p95 ≤ 60 s**, well inside 5 min. For the F1 fallback the decide budget is 35 s: it includes the designed 30 s wait for the keeper. Measure it per trigger (section 5.11); the reference logs the timing of every freeze action (section 5.12).
 - **Time to page:** ≤ 30 s from the triggering block for every page-level event.
 
 ## 4. Alert catalogue
@@ -167,12 +171,12 @@ Vault events do not show who called the governor. Attribute each one from the tr
 
 | ID | Event or condition | Signature / topic | Severity | Threshold | Automated response | Runbook |
 | --- | --- | --- | --- | --- | --- | --- |
-| M-40 | Hub `GovSetHookConfig` whose target is not P1, or whose ops differ from the expected mask | `GovSetHookConfig(address indexed,uint32)` `0xabadffb6`; `setHookConfig` `0xd1a3a308` | auto-freeze; page if it is the Emergency Safe's all-ops disable (R17) | Any | **F2**: P1 cannot pause a hub it no longer hooks, so the borrow-cap freeze is the action that bites | R17, R6. Fixture `hub.setHookConfig (hook removed)` |
+| M-40 | Hub `GovSetHookConfig` whose target is not P1, or whose ops differ from the expected mask | `GovSetHookConfig(address indexed,uint32)` `0xabadffb6`; `setHookConfig` `0xd1a3a308` | auto-freeze; page if it is the Emergency Safe's all-ops disable (R17) | Any | **F2**: P1 cannot pause a hub it no longer hooks, so the borrow-cap freeze is the action that bites. P1 counts as the hub's protection only if the hook target is P1 **and** the ops equal the manifest's (borrow op included): target P1 with ops 0 is an M-40 F2 and triggers the cap freeze | R17, R6. Fixture `hub.setHookConfig (hook removed)` |
 | M-41 | Escrow `GovSetHookConfig` not `(address(0), 32)` | as M-40 | page | `(0, 0)` re-enables `skim` (Reality dividends paid to the escrow could be taken) | None | R17 |
 | M-42 | `GovSetLTV` raising a borrow or liquidation LTV, or adding a collateral | `GovSetLTV(address indexed,uint16,uint16,uint16,uint48,uint32)` `0xc6939204` | alert if planned; page if not, or above the band ceiling, or > 3 points in one change | `Parameters.md` section 4 | None (a raise is never undone automatically) | R6 |
 | M-43 | `GovSetLTV` cutting a liquidation LTV with a ramp under 72 h or more than 5 points | as M-42 | page | `../design/Design.md`, "Risk limits and what enforces them" | None | R6, R9 |
 | M-44 | `GovSetLTV` borrow-LTV cut by the Emergency Safe | as M-42 | page (emergency-role use) | — | None | R16 |
-| M-45 | `GovSetCaps` | `GovSetCaps(uint16,uint16)` `0xadbdcd17` | log if by the steward within the expected schedule; alert if planned `MS_OPS`; page if unplanned, if raw 0 (unlimited), or above the policy ceiling | `Parameters.md` sections 4 and 9 | None | R16, R6. Fixture `hub.setCaps` |
+| M-45 | `GovSetCaps` | `GovSetCaps(uint16,uint16)` `0xadbdcd17` | log if by the steward within the expected schedule; alert if planned `MS_OPS`; page if unplanned, if raw 0 (unlimited) on a hub cap or an escrow supply cap (an escrow borrow cap of raw 0 is expected), or above the policy ceiling | `Parameters.md` sections 4 and 9 | None | R16, R6. Fixture `hub.setCaps` |
 | M-46 | `GovSetInterestRateModel` | `0xe5f2a795` | alert if planned and from Euler's IRM factory; page otherwise | — | None | R6 |
 | M-47 | `GovSetInterestFee` | `0x634a5867` | alert if planned; page otherwise | — | None | R6 |
 | M-48 | `GovSetFeeReceiver` | `0x836a1afe` | page | Any; zero address sends 100% of the fee to Euler (B10) | None | R6 |
@@ -194,15 +198,15 @@ Vault events do not show who called the governor. Attribute each one from the tr
 
 | ID | Event or condition | Signature / topic | Severity | Threshold | Automated response | Runbook |
 | --- | --- | --- | --- | --- | --- | --- |
-| M-60 | `HubPaused` | `HubPaused(address indexed,uint40)` `0x6daa022e`; `pause` `0x82203684` | log if by the freeze service for an open incident; page otherwise | — | None | R15 |
-| M-61 | `HubUnpaused` | `HubUnpaused(address indexed)` `0xffb3985e`; `unpause` `0x57b001f9` | page | Any. Closes the freeze service's renewals for that hub's incident (section 5.5) | None | R15, R3 |
+| M-60 | `HubPaused` | `HubPaused(address indexed,uint40)` `0x6daa022e`; `pause` `0x82203684` | log if by a freeze key and this service has an open incident for that hub, or one closed within the scan lag; page otherwise (a freeze key pausing with no incident is a stolen key) | — | None | R15 |
+| M-61 | `HubUnpaused` | `HubUnpaused(address indexed)` `0xffb3985e`; `unpause` `0x57b001f9` | page; the page names the triggers the incident absorbed | Any. Closes the freeze service's renewals for that hub's incident (section 5.5) | None | R15, R3 |
 | M-62 | `HubSet` differing from the expected file | `HubSet(address indexed,uint128,uint32,uint16,address,uint8)` `0xf0526718`; `setHub` `0x1954a5cc` | alert if planned; page if unplanned, if the limit rises, or if `flashMode` turns on | — | None | R6, R15 |
 | M-63 | `DebtCapSet` | `DebtCapSet(address indexed,uint256)` `0x749d7f95` | alert if planned; page otherwise | — | None | R6 |
 | M-64 | `Denied` | `Denied(address indexed)` `0xe7d05e27` | page | Any: the denylister is unassigned at launch (`Operations.md` section 2.1) | None | R21 |
 | M-65 | `Undenied` | `Undenied(address indexed)` `0xafe6da64` | page | Any | None | R6 |
 | M-66 | `RoleGranted` / `RoleRevoked` on P1 (`GUARDIAN_ROLE` `0x55435dd2…`, `DENYLISTER_ROLE` `0x322768a5…`, `DEFAULT_ADMIN_ROLE` `0x00…`) | topics as M-55, emitted by P1 | page | Any not planned | Unplanned revocation of a freeze guardian key: **F2** with the remaining guardian keys and cap keys | R6, R21 |
 | M-67 | Hourly limit use: `BorrowsCounted` `used` against `limit` | `BorrowsCounted(address indexed,uint256,uint256)` `0x9e281fd9` | alert at 80%; alert at the limit; page if at the limit in 3 consecutive windows, or if one EVC owner took > 50% of a window | `Parameters.md` section 9 (80%) | None | R15 |
-| M-68 | P1 state diff: hub not configured, paused with no incident, `debtCap` non-zero, hook mask without `OP_VAULT_STATUS_CHECK` or `OP_FLASHLOAN` | `cfg(hub)`, `debtCap(hub)`, hub `hookConfig()` | page | Any | None | R15, R17 |
+| M-68 | P1 state diff: hub not configured, paused with no incident, `debtCap` non-zero, hook mask without `OP_VAULT_STATUS_CHECK` or `OP_FLASHLOAN`; `GUARDIAN_ROLE` held by each key in `guardian_keys` (cap keys do not need it) | `cfg(hub)`, `debtCap(hub)`, hub `hookConfig()`, `hasRole` | page | Any. Reference gap: it also pages while a freeze incident is open (POP-129) | None | R15, R17 |
 
 `LimitExceeded` (`0x3261c792`), `Paused` (`0x9e87fac8`), `Blocked` (`0x75e91ce7`) and `FlashDisabled` (`0x85d7994f`) are reverts and emit no logs. Counting them needs a failed-transaction watch on the hub (receipts with status 0, decoded). Recommended after launch: M-67 covers the limit from successful batches. M-16 (a failed `acceptAdmin`, a takeover attempt) uses the same watch and is needed from day one (POP-119).
 
@@ -226,12 +230,12 @@ No Euler Earn vault at launch; IDs M-70 to M-74 are reserved. If Earn is added, 
 | ID | Event or condition | Source | Severity | Threshold | Automated response | Runbook |
 | --- | --- | --- | --- | --- | --- | --- |
 | M-81 | KMS and IAM anomalies for the keeper, standby, freeze and steward keys: `CreateCryptoKeyVersion`, `DestroyCryptoKeyVersion`, `RestoreCryptoKeyVersion`, `SetIamPolicy` on keys or project, `CreateServiceAccountKey`, a Cloud Run deploy outside a change window; `AsymmetricSign` by any principal other than the key's own service account; signing volume above twice the expected rate | GCP audit logs (v1 policies from oracleSystem history as the starting point; the last two need Data Access logs) | page | Any; volume per `Keeper.md` run rate | None | R4, R21 |
-| M-82 | ETH balance of each freeze key and of the standby keeper key | `eth_getBalance` | page below floor | Same floor as the keeper (`Parameters.md` section 6). A freeze key with no ETH cannot freeze (`Operations.md` section 2.3) | None | Top up |
+| M-82 | ETH balance of each freeze key and of the standby keeper key | `eth_getBalance` | page below floor | Standby keeper key: the keeper's floor (`Parameters.md` section 6). Each freeze key: its own floor, `freeze_balance_floor_wei`. A freeze key with no ETH cannot freeze (`Operations.md` section 2.3) | None | Top up |
 | M-83 | Arbitrum sequencer down (uptime feed answer 1), or the chain head older than 60 s on every provider | Feed `0xFdB6…697D`; block timestamps | page | — | None (Safe and freeze transactions cannot land either) | R12 |
 | M-84 | USDC depeg | Chainlink USDC/USD (address: POP-119) plus one market source | alert at 1%; page at 2% | `Parameters.md` section 9; the route is a fixed rate | None | R20a |
 | M-85 | USDC `Blacklisted` naming a hub, escrow, P1, Reserve Safe, fee receiver or the RFQ payout EOA | `Blacklisted(address indexed)` `0xffa4e618` on USDC `0xaf88…5831` | page | Any | None | R6 (hub frozen) |
-| M-86 | RPC providers disagree on a state read used by an alert or a freeze decision | Watcher | alert; page if below quorum | Strict majority, as the keeper's RPC quorum (`Keeper.md`, K-71; built in the v3 reference) | Freeze decisions use the reading that triggers (tighten-only bias) | — |
-| M-87 | A freeze action failed: transaction reverted, not mined in 30 s, keeper emergency request refused or timed out | Freeze service | page | Any | Fallback per section 5.5 | R3 |
+| M-86 | RPC providers disagree on a state read used by an alert or a freeze decision | Watcher | alert; page if below quorum | Strict majority, as the keeper's RPC quorum (`Keeper.md`, K-71; built in the v3 reference), per-endpoint deadline 5 s. An endpoint with 3 failed reads is dead (alert); one dead or dissenting endpoint does not stop a freeze | Two of three endpoints down: page, hold the cursor and do not freeze; the freeze follows once an endpoint returns | — |
+| M-87 | A freeze action failed: transaction reverted, not mined in 30 s, keeper emergency request refused or timed out | Freeze service | page | Any. Paged once per reminder interval and again on recovery; a panic in the service is recovered and paged | Fallback per section 5.5 | R3 |
 | M-88 | Heartbeat missing from the watcher, either freeze instance, the risk runner or the alert router | Independent dead-man service | page | 3 min | None | Restart; until restored, on-call watches Arbiscan for the Safes |
 | M-89 | Monitor event cursor behind the head | Watcher | alert at 1 min; page at 5 min | — | None | — |
 
@@ -286,7 +290,7 @@ Computation details: section 6.
 
 - **No human step, tighten only** (D21, 2026-12-11). The freeze service may pause and lower; it never unpauses, raises, cuts LTVs or disables all operations.
 - **It bounds continued damage; it does not prevent the first loss.** What bounds the first loss is what was set in advance: caps, the P1 hourly limit and LTV buffers (`../design/Design.md`, "Principles", item 1; R2).
-- **False positives are cheap and recoverable; misses are not.** When in doubt (reference unavailable, intent ambiguous, RPCs disagree), freeze.
+- **False positives are cheap and recoverable; misses are not.** When in doubt (reference unavailable, intent ambiguous, one endpoint disagrees or is dead), freeze. If the chain cannot be read at all (below quorum), the watcher holds and pages M-86 (section 4.9).
 - **Every action is idempotent** and safe to repeat from two instances.
 
 ### 5.2 Triggers
@@ -331,9 +335,9 @@ Known false-positive sources: an intent mistyped or expired; a very fast market 
 | Action | Key | Path | Details |
 | --- | --- | --- | --- |
 | **F1: `pauseAssets([asset])`** | Keeper key | Freeze service → authenticated emergency-pause request → keeper service, the only writer of the keeper key's nonce (D14) | See "Keeper emergency-pause path" below. **Reference (v3): built in the keeper, in-process.** The keeper's own log follower sees the `AdminPriceForced` and sends the pause (`internal/keeper/d21.go` `Keeper.trigger`, `processPauses`); there is no request channel from a monitor and no intent or deviation test, so every `AdminPriceForced` on an unpaused asset is unexpected. The request path in this row is the production design if the trigger moves to the monitor (POP-119, `Keeper.md`, K-60) |
-| **F1 fallback** | Guardian key | Freeze service | If F1 has not landed 30 s after the trigger (keeper service down, request refused, transaction reverted, or the keeper slot was changed), pause P1 on the hub that lists the asset. Recommended (D21 amendment, POP-119) |
-| **F2: P1 guardian pause** | Guardian keys (one per freeze instance; `GUARDIAN_ROLE`) | Freeze service, direct | `pause(hub, 72 h)` on **every** hub in the hub list. Renew when less than 24 h remain, while the incident is open. Stop renewing when a person closes the incident or `MS_OPS` unpauses (M-61). `maxPauseDuration` 7 days (`Parameters.md` section 7) |
-| **F2: borrow-cap freeze** | Cap keys (one per instance; `CAPS_EMERGENCY_ROLE` **only**) | Freeze service → governor (vault address appended, `Operations.md` section 7 conventions) | Only on hubs whose hook is not P1 (M-40), where the P1 pause has no effect. Set the hub's borrow cap to the smallest finite encoding at or below current borrows (`AmountCap` keeps about two significant digits: round down); **never raw 0** (unlimited). Supply cap unchanged |
+| **F1 fallback** | Guardian key | Freeze service | If F1 has not landed 30 s after the trigger (keeper service down, request refused, transaction reverted, or the keeper slot was changed), pause P1 on the hub that lists the asset. Reference: 30 s after an `AdminPriceForced` on an unpaused asset, if the keeper has not paused it, P1-pause every hub listing the asset. D21 amendment recommended (POP-119) |
+| **F2: P1 guardian pause** | Guardian keys (one per freeze instance; `GUARDIAN_ROLE`) | Freeze service, direct | `pause(hub, duration)` on **every** hub in the hub list, with duration = min(P1 `maxPauseDuration`, 72 h). Renew when under a third of the pause remains, while the incident is open. Stop renewing when a person closes the incident or `MS_OPS` unpauses (`HubUnpaused`, M-61). `maxPauseDuration` 7 days at launch (`Parameters.md` section 7; C runs 1 day) |
+| **F2: borrow-cap freeze** | Cap keys (one per instance; `CAPS_EMERGENCY_ROLE` **only**) | Freeze service → governor (vault address appended, `Operations.md` section 7 conventions) | Only on hubs whose hook is not P1 with the manifest's ops, borrow among them (M-40), where the P1 pause has no effect. Set the hub's borrow cap to the largest finite encoding at or below current borrows, as R16 ("to current borrows"). `AmountCap` allows a mantissa up to 1023, about three significant digits; **never raw 0** (unlimited). Supply cap unchanged |
 
 **Keeper emergency-pause path (requirements for the keeper service; `Keeper.md`, K-60 to K-66, carries them).** Decided for the reference: the trigger runs in the keeper, so items 1 and 2 (the authenticated request and the keeper's own verification of it) are not needed there; the keeper builds the pause from the decoded log. Items 3 to 6 are built (rate limit 5 an hour, preemption, idempotence, freeze hold). If production moves the trigger to the monitor, all six apply (POP-119):
 
@@ -344,7 +348,7 @@ Known false-positive sources: an intent mistyped or expired; a very fast market 
 5. **Idempotent:** read `getAssetConfig` first; an asset already paused is success (`pauseAssets` reverts `AssetAlreadyPaused` on it, `src/PoppieEulerOracle.sol:133`).
 6. **Freeze hold:** after the pause, the keeper marks the asset held and does not price it until a person clears the hold after a trusted re-seed. The held asset is a planned skip (`operator_hold`, Info), not `paused_unseeded` at page class every cycle; the person clears it with `poppie state release` (reference behaviour: `internal/keeper/d21.go` `processPauses`, hold code `d21_freeze`). Why the hold is needed: section 5.6.
 
-**Key layout.** The freeze service's keys live in KMS (HSM), in their own service account and key ring, separate from the keeper's (`Operations.md` section 2.2). The freeze service holds no `LTV_EMERGENCY_ROLE` and no `HOOK_EMERGENCY_ROLE`, so the never-automated rule is enforced on-chain, not only in code. Each key needs ETH (M-82).
+**Key layout.** The freeze service's keys live in KMS (HSM), in their own service account and key ring, separate from the keeper's (`Operations.md` section 2.2). The freeze service holds no `LTV_EMERGENCY_ROLE` and no `HOOK_EMERGENCY_ROLE`, so the never-automated rule is enforced on-chain, not only in code. Each key needs ETH (M-82). Reference: the keys are local environment keys on C only; KMS is not built (section 8.1).
 
 ### 5.6 Why the asset pause holds
 
@@ -373,8 +377,10 @@ So the pause holds until a trusted re-seed, **with two conditions the production
 | Freeze | Effect while it lasts | Who undoes it | How |
 | --- | --- | --- | --- |
 | F1 asset pause | Accounts holding the name cannot borrow, withdraw with debt, or be liquidated; its price is wiped | Oracle Safe, then a person clears the keeper's freeze hold | R3 then R2: register the intent, `adminSetPrice` at market; confirm `lastPrice` is within tolerance of the reference; clear the hold; the keeper's next push within the breaker unpauses (`AssetUnpaused`) |
-| F1 fallback / F2 P1 pause | Borrow and hub flash loans revert; repay, liquidation, deposits and withdrawals continue | `MS_OPS` | R15: `unpause(hub)` on P1, after the control change is confirmed as planned or reverted |
+| F1 fallback / F2 P1 pause | Borrow and hub flash loans revert; repay, liquidation, deposits and withdrawals continue | `MS_OPS` | R15: confirm the control change; if it is to be undone, revert it **first** (while the hub is paused), then `unpause(hub)` on P1 |
 | F2 borrow-cap freeze | No new borrowing on that hub | `MS_OPS`, or the cap steward within its factor | R16 "Undo" |
+
+**Recovery order (R15):** a control change that is to be undone is reverted before `unpause`. Reverting after the unpause (or re-seeding with `adminSetPrice`) fires a new F2. The reference has no intent registry (section 8.1): planned changes freeze too and are recovered with R15.
 
 Each false positive is recorded with its cause and fixed at the cause (the process or the monitor), not by loosening the trigger.
 
@@ -386,6 +392,7 @@ Each false positive is recorded with its cause and fixed at the cause (the proce
 - **P1 pause does not stop liquidation** (by design) and blocks the hub's flash loans. Flash mode is off at launch anyway (`Parameters.md` section 7), so liquidators need capital or another flash source either way.
 - **A compromised `MS_OPS`** can unpause P1, revoke the freeze keys' roles and raise anything (`Operations.md`, section 8). The freeze buys time; R6 is a race.
 - **The freeze depends on the monitor seeing the event.** Hence two instances, two RPC providers each, the cursor rule, the heartbeat (M-88) and the cursor-lag alert (M-89).
+- **Two of three endpoints down:** the watcher cannot read the chain. It pages M-86 and holds the cursor; it does not freeze until an endpoint returns, then it scans from the cursor.
 
 ### 5.10 Compromise of a freeze key
 
@@ -399,14 +406,31 @@ None of these can move funds, raise a limit or set a price. That is why the free
 
 ### 5.11 Testing requirement
 
-Before launch (`Operations.md`, section 3.3, item 6) and after any change to the freeze service:
+Before launch (`Operations.md`, section 3.3, item 6) and after any change to the freeze service. Reference results (fork timing, failure drills, one live run on C): `../arbitrumTest/Monitor.md`.
 
 1. **Unit:** replay every case in `alert-fixtures.json` (18 cases at block 532,208,625) through the decoder; each must produce its catalogue row and severity. Add a fixture for every row that has none.
 2. **Fork or Tenderly VNet:** stage each F1 and F2 trigger by impersonating the real role holder (Oracle Safe, `MS_OPS`, Reality's admin and beacon Safes), with the monitor and freeze service pointed at the fork RPC. An anvil fork works where VNet quota is short (`../evidence/TenderlyAnalysis.md`: the Nodes allowance was full); anvil lacks Arbitrum precompiles, so Reality RFQ steps need the `ArbSys` stub. Check the action landed and the asset or hub is frozen (a router quote reverts `AssetIsPaused`; a borrow reverts `Paused`).
 3. **Instance C, live:** stage the oracle, router, hub and P1 triggers on C (the dev wallet holds those roles there, `../evidence/TestInstanceC.md`). Reality's admin events cannot be staged on C: VNet only.
-4. **Timing:** for each trigger, at least 10 runs; record t0 (trigger block time), detection, decision, submission and inclusion. Pass when p95 from t0 to inclusion is within the budget in section 3.3 and within `T_freeze`. Record the results as R8.
+4. **Timing:** for each trigger, at least 10 runs; record t0 (trigger block time), detection, decision, submission and inclusion (the reference writes them in ms in one `freeze_timing` log line per freeze action). Pass when p95 from t0 to inclusion is within the budget in section 3.3 and within `T_freeze`. Record the results as R8.
 5. **Failure drills:** one RPC down; one freeze instance down; the keeper service down (the F1 fallback must fire); a freeze key with its role revoked; a freeze key with no ETH (M-82 must page first).
 6. **False-positive drill:** an F1 and an F2 false positive, recovered with R3 (`Operations.md` section 5.8, monthly).
+
+### 5.12 Reference implementation
+
+oracleSystem `v3`: `cmd/monitor`, `internal/monitor`, `internal/freeze`.
+
+| Part | Built |
+| --- | --- |
+| Process | Own process, no keeper key; it refuses to start with one. The keeper is unchanged and F1 stays in the keeper |
+| Watcher | Log follower from a persisted cursor (section 2.3); own `pin_depth` (default 2), acts on first sight; 1 s poll; logs from every endpoint as a union, accepted only from endpoints that hold the range end at the quorum hash; heartbeat, `/healthz`, `/status`, cursor-lag alert (M-89) |
+| Catalogue | One table; topic0 computed from the signatures and checked against Appendix A. **Tier A**, F2 triggers: M-4, 6, 7, 8, 9, 10, 11, 30 to 36, 40, 52, 76, 80, 92; M-55 and M-66 for a role revoked on a freeze key; the invariants (section 2.4), from the state diff. **Tier B**: page and alert events. **Tier C**, polling diffs: M-17, M-68, M-22 to 24, M-82, M-83, M-86. `NotBuilt` lists 20 rows with reasons; `monitor status` prints it (section 8.1) |
+| Freeze `send` | One choke point. It can encode only P1 `pause(hub, duration)` from the guardian key and governor `setCaps` (supply cap unchanged, borrow cap strictly lower and never raw 0) from the cap key. It cannot encode `unpause`, `setLTV`, `setHookConfig`, a cap raise, oracle writes, role changes or `pauseAssets` |
+| F2 | P1 pause of every listed hub (section 5.5); cap freeze only where the hub's hook is not P1 with the manifest's ops |
+| F1 fallback | 30 s after an `AdminPriceForced` on an unpaused asset, if the keeper has not paused it: P1 pause of every hub listing the asset |
+| Incidents | Each has an ID. An old in-flight pause cannot absorb or close a newer incident |
+| Startup checks | Refuses a freeze key equal to the keeper, the standby keeper, the live oracle keeper or admin, equal guardian and cap keys, or any key holding a loosening role |
+| Failures | M-87 once per reminder interval and on recovery; panics are recovered |
+| Timing | Per freeze action, one `freeze_timing` log line: t0 (trigger block time), detected, decided, submitted, included, in ms |
 
 ## 6. Risk metrics R1–R10
 
@@ -458,11 +482,29 @@ The v1 monitor and its alert relay were removed from oracleSystem in v3 (commit 
 | Freeze keys | One guardian key and one cap key per freeze instance (section 2.1) | — |
 | Registry replaced on a listed token (M-93) | Page only; the keeper already halts the name | — |
 | Failed-transaction watch | After launch, except M-16 (takeover attempt) from day one | POP-119 |
-| Build | A new service built from the reference readers; the freeze service reviewed like on-chain code, since it holds keys | POP-119, POP-114 |
+| Build | Start from the reference monitor (section 5.12) and add what is not built (section 8.1); the freeze service reviewed like on-chain code, since it holds keys | POP-119, POP-114 |
+
+### 8.1 Not built in the reference: the receiving team's work
+
+`monitor status` prints the full `NotBuilt` list (20 rows, each with its reason). By group:
+
+| Not built | Catalogue rows and sections |
+| --- | --- |
+| Intent registry. Decided not to build for the MVP: planned changes freeze and are recovered with R15 | Section 5.3 |
+| Risk metrics R1 to R10 and positions | Section 6; M-110 to M-123 |
+| GCP audit alerts | M-81 |
+| Failed-transaction watch | M-16 |
+| Paging vendor and a second delivery path | Section 3.2 |
+| Second vendor seat | Section 8, "Market reference" |
+| USDC/USD feed address | M-84 |
+| M-15 market reference | M-15; section 5.4 |
+| Keeper log codes | M-20: the keeper's job |
+| Market holiday calendar | M-22, M-23 (they false-page on a market holiday without it) |
+| KMS keys for the freeze service | Section 5.5, "Key layout": local environment keys on C only |
 
 ## Appendix A. Topics and selectors
 
-topic0 computed with `cast sig-event` (Foundry); the oracle, router, EVK `GovSetHookConfig` and `GovSetCaps` and Reality topics match `alert-fixtures.json` and oracleSystem `internal/reality/events.go`. EVK, Safe and timelock signatures not seen in fixtures must be checked against the deployed ABIs before launch.
+topic0 computed with `cast sig-event` (Foundry); the reference monitor computes topic0 from the signatures and checks it against this table; the oracle, router, EVK `GovSetHookConfig` and `GovSetCaps` and Reality topics match `alert-fixtures.json` and oracleSystem `internal/reality/events.go`. EVK, Safe and timelock signatures not seen in fixtures must be checked against the deployed ABIs before launch.
 
 | Contract | Event | topic0 |
 | --- | --- | --- |

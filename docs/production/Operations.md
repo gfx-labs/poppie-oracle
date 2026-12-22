@@ -331,7 +331,7 @@ export ORACLE_SAFE=0x… MS_OPS=0x… EMERGENCY_SAFE=0x… RESERVE_SAFE=0x…
   2. Identify the triggering transaction: which Safe or key, who signed, whether a planned change exists (Safe queue, intent registry, change log).
   3. **False positive** (planned change, intent missing or mistyped, or a stale market reference):
      - asset pause: re-register the intent and re-seed with R2;
-     - hub pause: after checking the control change matches the plan, `MS_OPS` calls `cast calldata "unpause(address)" $HUB` to `$P1` (and raises the borrow cap back if the freeze service lowered it);
+      - hub pause: if the control change is to be undone, revert it first, while the hub is still paused (reverting after the unpause fires a new F2); then `MS_OPS` calls `cast calldata "unpause(address)" $HUB` to `$P1` (and raises the borrow cap back if the freeze service lowered it);
      - record why it fired and fix the cause (process or monitor).
   4. **Real:** treat as R5 (Oracle Safe) or R6 (`MS_OPS`), or R4 for keeper-related changes. Keep every pause in place and renew the P1 pause before `pausedUntil` (R15).
 - **Verify:** the asset is unpaused at market (R2) or P1 `cfg(hub)` shows `pausedUntil` in the past; the monitor is clean.
@@ -477,7 +477,7 @@ Background: Reality's admin Safe can execute a registry action from 24 h before 
 
 - **Pause** (freeze service, Emergency Safe): `cast calldata "pause(address,uint256)" $HUB $SECONDS` to `$P1`, `$SECONDS ≤ maxPauseDuration`. A pause only extends an existing one. Renew before `pausedUntil` while the incident lasts.
 - **Effect:** borrow reverts `Paused`; flash loans blocked; repay, liquidation, deposits and withdrawals continue.
-- **Unpause** (`MS_OPS` only): `cast calldata "unpause(address)" $HUB` to `$P1`.
+- **Unpause** (`MS_OPS` only): `cast calldata "unpause(address)" $HUB` to `$P1`. After a D21 freeze, a control change that is to be undone is reverted **before** the unpause: reverting after it, or re-seeding with `adminSetPrice`, fires a new F2.
 - **Verify:** `cast call $P1 "cfg(address)(bool,uint8,uint16,uint32,uint40,uint40,uint128,address,uint256)" $HUB --rpc-url $R`; the fifth field is `pausedUntil`. A simulated borrow reverts `Paused` while paused (as `c-check.sh` step G).
 
 ### R16. Emergency cap and LTV freeze
