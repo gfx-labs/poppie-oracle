@@ -380,7 +380,7 @@ So the pause holds until a trusted re-seed, **with two conditions the production
 | F1 fallback / F2 P1 pause | Borrow and hub flash loans revert; repay, liquidation, deposits and withdrawals continue | `MS_OPS` | R15: confirm the control change; if it is to be undone, revert it **first** (while the hub is paused), then `unpause(hub)` on P1 |
 | F2 borrow-cap freeze | No new borrowing on that hub | `MS_OPS`, or the cap steward within its factor | R16 "Undo" |
 
-**Recovery order (R15):** a control change that is to be undone is reverted before `unpause`. Reverting after the unpause (or re-seeding with `adminSetPrice`) fires a new F2. The reference has no intent registry (section 8.1): planned changes freeze too and are recovered with R15.
+**Recovery order (R15):** a control change that is to be undone is reverted before `unpause`. Reverting after the unpause fires a new F2 (reverting `setKeeper` emits `KeeperUpdated`, M-9). A re-seed with `adminSetPrice` is not an F2: on a paused asset it is M-3 (page, the asset stays paused); on an unpaused asset it is M-1, the asset freeze (F1). The reference has no intent registry (section 8.1): planned changes freeze too and are recovered with R15.
 
 Each false positive is recorded with its cause and fixed at the cause (the process or the monitor), not by loosening the trigger.
 

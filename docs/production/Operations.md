@@ -477,7 +477,7 @@ Background: Reality's admin Safe can execute a registry action from 24 h before 
 
 - **Pause** (freeze service, Emergency Safe): `cast calldata "pause(address,uint256)" $HUB $SECONDS` to `$P1`, `$SECONDS ≤ maxPauseDuration`. A pause only extends an existing one. Renew before `pausedUntil` while the incident lasts.
 - **Effect:** borrow reverts `Paused`; flash loans blocked; repay, liquidation, deposits and withdrawals continue.
-- **Unpause** (`MS_OPS` only): `cast calldata "unpause(address)" $HUB` to `$P1`. After a D21 freeze, a control change that is to be undone is reverted **before** the unpause: reverting after it, or re-seeding with `adminSetPrice`, fires a new F2.
+- **Unpause** (`MS_OPS` only): `cast calldata "unpause(address)" $HUB` to `$P1`. After a D21 freeze, a control change that is to be undone is reverted **before** the unpause: reverting after it fires a new F2. A re-seed with `adminSetPrice` is not an F2: on a paused asset it pages (M-3) and the asset stays paused; on an unpaused asset it is the asset freeze (F1).
 - **Verify:** `cast call $P1 "cfg(address)(bool,uint8,uint16,uint32,uint40,uint40,uint128,address,uint256)" $HUB --rpc-url $R`; the fifth field is `pausedUntil`. A simulated borrow reverts `Paused` while paused (as `c-check.sh` step G).
 
 ### R16. Emergency cap and LTV freeze
