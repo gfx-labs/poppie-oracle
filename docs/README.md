@@ -4,19 +4,19 @@ Poppie v2 lends USDC on Euler V2 (Arbitrum One) against Reality rTokens. These d
 
 ## Project posture: MVP, not production-ready
 
-The goal is a functional MVP and proof of concept handed to the production team. It is not meant to be 100% production-ready. The production team makes it production-ready mainly by swapping in paid tiers and real credentials, listed below. The reference keeper (oracleSystem `v3`) encodes this as two tiers: `test` starts with one WARN listing every relaxed guarantee; `production` refuses to start while any is missing (`poppie config validate --tier production` prints the list; `production/Keeper.md`, section 1). Instance C runs the second source (regular session), the read quorum and DON signature verification; the GCS state store and the KMS signer are implemented and not deployed there.
+The goal is a functional MVP and proof of concept handed to the production team. It is not meant to be 100% production-ready. The production team makes it production-ready mainly by swapping in paid tiers and real credentials, listed below. The reference keeper (oracleSystem `v3`) encodes this as two tiers: `test` starts with one WARN listing every relaxed guarantee; `production` refuses to start while any is missing (`poppie config validate --tier production` prints the list; `production/Keeper.md`, section 1). Instance C runs the second source (regular session), the read quorum, DON signature verification and the GCS state store; the KMS signer is implemented and not deployed there.
 
 ### MVP to production: what to swap
 
 | Component | Test-tier stand-in today | What production needs | Ticket |
 | --- | --- | --- | --- |
 | Keeper signer | Local key (`KEEPER_PRIVATE_KEY`) on Fly. The GCP KMS signer is implemented and tested, not deployed | A KMS HSM key on a dedicated key ring (K-56, K-59) | POP-119 |
-| Keeper state store | The file store: one `state.json` on a Fly volume (flock, generation compare-and-swap, snapshots kept 30 days). The GCS store is implemented in the reference (generation preconditions; bucket `poppie-keeper-state` with versioning and a 30-day noncurrent lifecycle, smoke-tested); C is not switched to it | The GCS store, which the production tier requires (K-51) | POP-124 |
+| Keeper state store | No stand-in: C runs the GCS store since 2026-12-21 (generation preconditions; bucket `poppie-keeper-state` with versioning and a 30-day noncurrent lifecycle). The file store is the option when the profile omits `state` | Nothing to swap: the production tier requires the GCS store (K-51) | POP-124 |
 | RPC | The read quorum is implemented in the reference. C runs three free endpoints (arb1, publicnode, drpc) with the log scan on arb1, the only free endpoint that serves the keeper's log filter (100k blocks) | Paid providers: two or more independent with a quorum (three recommended), and a paid log RPC (K-71, K-72) | POP-119 |
 | Second price source (D11) | Alpaca free IEX feed, gate on for the regular session only (tolerance 1%, max quote age 5 min, placeholders). Extended hours and overnight are planned skips: IEX trades 08:00-17:00 ET | One or two contracted real-time vendors that cover the priced sessions, tolerances calibrated (K-15 to K-22) | POP-119, POP-118 |
 | Data Streams DON signature verification | Implemented in the reference: off-chain ECDSA, f+1 distinct signers from the Arbitrum verifier proxy config (K-14) | Nothing to swap: the production tier refuses to start without it | POP-123 |
 | Paging | Discord webhook from the keeper | A paging tool with escalation, acknowledgement and an API (`production/Monitor.md`, section 8) | POP-119 |
-| Monitor and freeze service | Built as a reference (watcher, catalogue, freeze service) on instance C; results in `arbitrumTest/Monitor.md`. The F1 asset freeze runs in the keeper | Paging vendor, KMS/HSM freeze keys, a paid log RPC, governor and Safes, the intent registry, risk metrics R1-R10 and positions, and the rest of the not-built list (`production/Monitor.md`, section 8.1) | POP-114, POP-119 |
+| Monitor and freeze service | Built as a reference (watcher, catalogue, freeze service) on instance C; results in `arbitrumTest/Monitor.md`. The P1 pause ran live on C; the borrow-cap freeze is fork-tested only (C has no governor). The F1 asset freeze runs in the keeper | Paging vendor, KMS/HSM freeze keys, a paid log RPC, governor and Safes, the intent registry, risk metrics R1-R10 and positions, and the rest of the not-built list (`production/Monitor.md`, section 8.1) | POP-114, POP-119 |
 | Deploy roles | Dev wallet (EOA) holds every admin role on instance C | Safes and KMS keys for every role, deploy from a fresh EOA then hand-off (`production/Operations.md`, section 4) | POP-14 |
 | Calibration values | Placeholders in `production/Parameters.md` | Calibrated values from shadow data | POP-118 |
 | Counsel positions | Open | Positions recorded on the items in `production/Operations.md`, section 6.2 | POP-120 |
@@ -28,7 +28,7 @@ The goal is a functional MVP and proof of concept handed to the production team.
 - P1 `HubGuard` on the hub (D19): hourly borrow limit, guardian pause, borrower screening; fee 0 (D16); flash loans off.
 - Escrows on the stock hook config `(address(0), OP_SKIM)`; no Euler Earn; no timelocks (D12, D13).
 - Oracle Safe for the oracle admin; `MS_OPS` through `GovernorAccessControlEmergency`; one KMS keeper key with a standby (D12–D14).
-- D21 automated freeze: the asset freeze (F1) is built in the reference keeper (in-process); the control freeze (F2) is built as a reference in the monitor's freeze service and tested on a fork and live on C (`production/Monitor.md`, section 5; `arbitrumTest/Monitor.md`).
+- D21 automated freeze: the asset freeze (F1) is built in the reference keeper (in-process); the control freeze (F2) is built as a reference in the monitor's freeze service: its P1 pause half ran live on C (`arbitrumTest/Monitor.md`, section 4), and the borrow-cap freeze is fork-tested only (C has no governor) (`production/Monitor.md`, section 5).
 - Exit through third parties via Reality's RFQ (CoW, 0x, 1inch Fusion, UniswapX) and the Uniswap pools; no KYB redemption and no Poppie liquidator (D9).
 - Deploy with the current scripts from a fresh EOA, then hand every role to the KMS keys and Safes (`production/Operations.md`, section 4).
 - xStocks and other issuers parked (POP-72); P2 escrow guard parked; the P3–P5 hardening contracts were deleted (git history, tag `pre-handoff-2026-12`).
@@ -52,7 +52,7 @@ The goal is a functional MVP and proof of concept handed to the production team.
 | POP-119 | Production keeper and monitor build: owner, repo and infrastructure, second-source vendors, RPCs, the D21 freeze service and amendments (including where the D21 trigger lives), paging, standby keeper, operator tools |
 | POP-122 | Reference keeper v3 (oracleSystem `v3`): phased rewrite and soak on instance C |
 | POP-123 | Data Streams DON signature verification (K-14); implemented in the reference |
-| POP-124 | GCS keeper state store (K-51); implemented in the reference, instance C still on the file store |
+| POP-124 | GCS keeper state store (K-51); implemented in the reference and used by instance C since 2026-12-21 |
 | POP-120 | Counsel items: screening, lender screening, account freeze, claims, non-US securities, disclosures, tax, Reality's entity and custody |
 | POP-14 | Deploy and listing scripts: governor deploy path, `CheckConfig` invariants, hub-list scripts and two-hub fork test, KMS deploy |
 | POP-99 | Reality gaps in the reference keeper: dividend cross-check (K-38) and Ethereum support (K-40). Action-change alert (K-29) and reorg handling (K-35) are implemented |
@@ -63,7 +63,7 @@ The goal is a functional MVP and proof of concept handed to the production team.
 | POP-110 | Post-quantum keeper account and Safe owners |
 | POP-111 | rToken limit orders in the app |
 | POP-114 | Reference monitor (built on C; `arbitrumTest/Monitor.md`) |
-| POP-129 | Reference monitor soak on Fly (48 h from 2026-12-22 17:15 UTC) and known gaps |
+| POP-129 | Reference monitor soak on Fly (48 h, restarted 2026-12-22 17:35 UTC after the M-68 fix) |
 | POP-115 | Rate curve (IRM) method |
 | POP-72 | Later issuers |
 | POP-95, POP-109 | BSC keeper fixes |

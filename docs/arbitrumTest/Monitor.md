@@ -57,7 +57,7 @@ Real Arbitrum One. Monitor on Fly (`poppie-arb-monitor`). Guardian `0xb60df5dc9c
 | Cap freeze | Correctly skipped: the hub's hook is P1 |
 | Recovery | The hub was unpaused by the dev wallet; the pause cleared |
 | Cursor | Stayed within 0 to 2 s of the head |
-| Known gap | M-68 also paged during the open incident (POP-129) |
+| M-68 | Also paged during the open incident in this run. Fixed in oracleSystem `415ed1b`, deployed 2026-12-22 17:33 UTC |
 
 The cap freeze and the Safe and governor rows have no live run: C has no governor or Safes. They are covered by fork and decoder tests only.
 
@@ -71,4 +71,4 @@ The cap freeze and the Safe and governor rows have no live run: C has no governo
 
 ## 6. Soak
 
-The 48 h soak on Fly started 2026-12-22 17:15 UTC. It is recorded in POP-129, not here.
+The 48 h soak on Fly started 2026-12-22 17:15 UTC; its clock restarted at 2026-12-22 17:35 UTC after the M-68 fix. It is recorded in POP-129, not here.

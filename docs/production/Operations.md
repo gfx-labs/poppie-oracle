@@ -10,7 +10,7 @@ This document tells the production team how to run Poppie v2 on Arbitrum: who ho
 - **Not in scope:** BSC. liteUi's `emergency-runbook.md` and `production-launch-checklist.md` are **BSC only**. This document reuses their structure, not their contents: BSC's governance, oracle version and keeper differ.
 - **Posture:** every on-chain write in this document is done by a person, except the D21 automated freeze (tighten only). Values and thresholds are recommendations with a method. Where a step depends on a third party we could not test against (production KMS, real second-source vendors, Reality's notices), it names the Linear ticket.
 - **Reference tooling is not production.** oracleSystem and liteUi are test tooling. Where a runbook step depends on the reference keeper, it cites the file so the production keeper can match it, and says what production should provide instead.
-- **Alert IDs:** runbooks name triggers as `M-x (description)`. The IDs are in `Monitor.md`, section 4. Keeper codes (for example `reality_delisted`) are the reference keeper's `error_kind` values (`Keeper.md`, section 3).
+- **Alert IDs:** runbooks name triggers as `M-x (description)`. The IDs are in `Monitor.md`, section 4. Keeper codes (for example `reality_delisted`) are the reference keeper's `code` values (`Keeper.md`, section 3).
 
 ## 2. Role and key layout (recommended)
 
@@ -59,9 +59,9 @@ Why one key per freeze instance: two instances on one key would race the nonce; 
 
 ### 2.3 Key custody and infrastructure
 
-- **Keeper key:** Google Cloud KMS, HSM protection, `EC_SIGN_SECP256K1_SHA256` (D14). Apply the full hardening in oracleSystem `infra/README.md`, "Security hardening (prod)": the IAM role split, deny policies on key-version create, destroy and restore, VPC Service Controls, the HSM-only and secp256k1-only org constraints, no service-account keys, and audit logs with alerts on KMS tamper attempts.
-  - **The BSC production stack runs without this hardening.** `infra/Pulumi.prod.yaml` leaves `projectNumber` and `orgId` commented out. The Arbitrum production project must enable it.
-  - **Pre-provision the standby keeper key.** The deny policy blocks `cryptoKeyVersions.create` for every principal. Creating a key version during an incident means removing the deny policy through Pulumi with hardware-key 2FA (oracleSystem `infra/README.md`, "Rotating the keeper key"). That is too slow for failover. So create a standby key at setup, with the same IAM, fund its address, and record it as "standby, never running". Failover is then only a `setKeeper` (R4). After a failover, provision the next standby with the deny-policy procedure.
+- **Keeper key:** Google Cloud KMS, HSM protection, `EC_SIGN_SECP256K1_SHA256` (D14). Apply the full hardening in oracleSystem branch `v2` `infra/README.md` (removed in v3; git history), "Security hardening (prod)": the IAM role split, deny policies on key-version create, destroy and restore, VPC Service Controls, the HSM-only and secp256k1-only org constraints, no service-account keys, and audit logs with alerts on KMS tamper attempts.
+  - **The BSC production stack runs without this hardening.** `infra/Pulumi.prod.yaml` (branch `v2`) leaves `projectNumber` and `orgId` commented out. The Arbitrum production project must enable it.
+  - **Pre-provision the standby keeper key.** The deny policy blocks `cryptoKeyVersions.create` for every principal. Creating a key version during an incident means removing the deny policy through Pulumi with hardware-key 2FA (oracleSystem branch `v2` `infra/README.md`, "Rotating the keeper key"). That is too slow for failover. So create a standby key at setup, with the same IAM, fund its address, and record it as "standby, never running". Failover is then only a `setKeeper` (R4). After a failover, provision the next standby with the deny-policy procedure.
   - Per-signature timeout: `POPPIE_KMS_SIGN_TIMEOUT`, 15 s (KEEP-9).
 - **Freeze service and cap steward keys:** KMS HSM, each in its own service account, IAM limited to that service.
 - **Safe owners:** one hardware wallet per person, seed backed up offline. No browser-only owners. Post-quantum owners are later work (POP-110).
@@ -124,8 +124,8 @@ Each item is a recommendation with its reason. We recommend treating all of them
 | 2 | **Parameters set, each with its rationale recorded:** per-name LTVs and supply caps, hub borrow cap, P1 hourly limit and window, breaker and cumulative cap, `maxPriceAge`, anchor window, max liquidation discount, IRM, interest fee, steward factor and interval, `maxPauseDuration` and `MAX_FEE_BPS` (immutable in P1; fixed before its audit) | `Parameters.md` gives the method; calibration: POP-118 |
 | 3 | **The configuration check passes with no DIFF and no UNSET** (`STRICT=1`) against `deployments/arbitrum-prod.json`, and the items it does not check are read back (section 3.2) | The manifest is the reviewed expected state. Instance C stage S1 is the live reference: hub on P1, 89/89 escrows on the stock skim block, `CHECKED 1699 DIFF 0` (`../evidence/TestInstanceC.md`) |
 | 4 | **Emergency-role checks B1–B3 rerun on the governor actually deployed** (`GovernorAccessControlEmergencyV2`, deployed directly) | `tenderly-gov-checks.py` passed 11 cases on a factory-deployed governor (`../evidence/TenderlyAnalysis.md`, "Governance and listing batches"). Deploy path: POP-14 |
-| 5 | **Keeper prices from real vendors with D11 enforced.** A real second source and `stock_gate` on; tolerance calibrated per session; Data Streams entitlement for every listed feed (POP-106) and report signatures verified (POP-123); two or more RPC providers with a quorum (three recommended); sequencer gate on; `isDelisted()` read every cycle; profile reviewed against the manifest (K-74); KMS signer; shared state store (POP-124); one active key, standby provisioned. `poppie config validate --tier production` passes | `Keeper.md`, section 1. Instance C runs the test tier: the stock gate is on for the regular session only (Alpaca IEX, placeholder tolerance 1% and quote age 5 min), with a three-endpoint read quorum and verified report signatures; it has no KMS signer, no GCS state store and no extended-hours or overnight second source (`../evidence/TestInstanceC.md`, "Known limits") |
-| 6 | **Monitor page-level alerts live and tested; D21 freeze live and staged.** The freeze service holds its roles and ETH. The intent registry works. Every security alert has been fired on a fork from the 18 staged events (`script/arbitrum/tenderly-alert-fixtures.py`) and reached the rota | With no timelocks, these alerts and the freeze are the main defence against a compromised key (`Monitor.md`) |
+| 5 | **Keeper prices from real vendors with D11 enforced.** A real second source and `stock_gate` on; tolerance calibrated per session; Data Streams entitlement for every listed feed (POP-106) and report signatures verified (POP-123); two or more RPC providers with a quorum (three recommended); sequencer gate on; `isDelisted()` read every cycle; profile reviewed against the manifest (K-74); KMS signer; shared state store (POP-124); one active key, standby provisioned. `poppie config validate --tier production` passes | `Keeper.md`, section 1. Instance C runs the test tier: the stock gate is on for the regular session only (Alpaca IEX, placeholder tolerance 1% and quote age 5 min), with a three-endpoint read quorum and verified report signatures; it has no KMS signer and no extended-hours or overnight second source (`../evidence/TestInstanceC.md`, "Known limits") |
+| 6 | **Monitor page-level alerts live and tested; D21 freeze live and staged.** The freeze service holds its roles and ETH. The intent registry works (production; the reference has none, section 5.6). Every security alert has been fired on a fork from the 18 staged events (`script/arbitrum/tenderly-alert-fixtures.py`) and reached the rota | With no timelocks, these alerts and the freeze are the main defence against a compromised key (`Monitor.md`) |
 | 7 | **Runbooks rehearsed on a fork or Tenderly VNet, results recorded:** full-wipe recovery (about 12M gas at 500 names); keeper failover to the standby key; Reality delisting wind-down (impersonate Reality's admin Safe `0xE656…BcBB`, call `delist()`, RE-20); P1 pause and unpause; all-ops disable and P1 re-install; reserve repay; a D21 false positive and its recovery. Record each drill's time to freeze (R8) | `../design/Design.md`, "If an address is compromised" |
 | 8 | **P1 audit findings closed** | P1 is in the borrow path at launch (D19); audit: POP-100, POP-33 |
 | 9 | **Counsel's positions recorded** on the items in section 6.2 | POP-120 |
@@ -167,7 +167,7 @@ After hand-off, for each batch:
 
 1. Run the listing checks (section 3.1).
 2. **Oracle Safe:** `configureAssets(assets, breakers, cumulativeCaps)`. About 14.9M gas for 500 assets in one transaction.
-3. **Register seed intents** with the monitor (section 5.6), then **Oracle Safe:** `adminSetPrice` for each name in a priced session, priced as in step 1.
+3. **Register seed intents** with the monitor (section 5.6, including what the reference does), then **Oracle Safe:** `adminSetPrice` for each name in a priced session, priced as in step 1.
 4. Confirm the keeper's next push lands for each name.
 5. **`MS_OPS`:** adapter `registerBase(token, 18)`; router `govSetConfig(token, USD, adapter)`; router `govSetResolvedVault(escrow, true)`; hub `setLTV(escrow, borrowLTV, liqLTV, 0)` at the band's launch LTV; escrow `setCaps` to small finite caps. The escrows are created beforehand from Euler's factory with hook config `(address(0), OP_SKIM)` and governor admin set to the governor.
 6. Update the manifest and rerun the configuration check.
@@ -214,7 +214,7 @@ Every Oracle Safe, `MS_OPS`, Emergency Safe and reserve Safe transaction:
 
 1. Start from a pre-built template (section 5.5) or a script's output, never hand-typed calldata.
 2. **Simulate from the Safe's address against current state** with `script/arbitrum/tenderly-safe-presign.py --safe <SAFE> --batch calls.json`. It runs the real Safe path (`execTransaction` → `MultiSendCallOnly` → targets) and prints the decoded inner calls, events, storage changes per contract and gas, and names the failing inner call on a revert (`GS013 = inner call N reverted: …`). Check all four before the first signature. Use the team's own Tenderly project.
-3. For any `adminSetPrice`, **register the intent with the monitor first** (section 5.6).
+3. For any `adminSetPrice`, **register the intent with the monitor first** (section 5.6, including what the reference does).
 4. Each signer checks the decoded calls and the Safe transaction hash on their own hardware wallet.
 5. Execute, then run the read-back named in the runbook. Confirm the monitor's alert fired for the call. Record the incident or change.
 
@@ -237,6 +237,8 @@ Under D21 the freeze service pauses an asset when an `AdminPriceForced` matches 
 - **Register every `adminSetPrice` before signing**: asset, price, Safe transaction hash, expiry. This covers gap fixes, listing seeds and full-wipe re-seeds.
 - A price far from the market reference is paused even when registered: there is no override while the market quotes (`Monitor.md`, section 5.3). With no market reference (a trading halt, a closed market) the intent decides alone.
 - **Planned control changes also fire D21.** `setKeeper`, threshold or staleness widening, router or adapter changes and hook changes pause P1 on every hub. Register them as control intents (`Monitor.md`, section 5.3), so a planned keeper failover does not stop borrowing. Where the monitor does not yet accept a control intent (POP-119), follow the change with an `MS_OPS` `unpause` after verification.
+
+**The reference has no intent registry** (`Monitor.md`, section 8.1); the registration steps in this document are the production procedure. With the reference, every `adminSetPrice` on an unpaused asset pauses that asset (F1), and every planned control change (`setKeeper`, listings that call `registerBase` or `govSetConfig`, threshold or staleness widening, hook changes) pauses P1 on every hub (F2). Recover a P1 pause with the `MS_OPS` unpause (R15). The production choice is POP-119.
 
 ### 5.7 Reality's upgrade notices
 
@@ -303,8 +305,9 @@ export ORACLE_SAFE=0x… MS_OPS=0x… EMERGENCY_SAFE=0x… RESERVE_SAFE=0x…
 - **Steps:**
   1. Confirm the move is real: Data Streams and the second source agree on the equity price, and there is no pending split or multiplier event (otherwise R10 or R11).
   2. Compute the price: equity × `uiMultiplier()` read at a recent block.
-  3. Register the intent (section 5.6).
+  3. Register the intent (section 5.6, including what the reference does).
   4. `cast calldata "adminSetPrice(address,uint128)" $ASSET $PRICE`, batched across every gapped name, to `$ORACLE`. Simulate, sign, execute.
+  - **With the reference keeper**, an `adminSetPrice` on an unpaused asset is answered by its F1 `pauseAssets` (`Keeper.md`, section 2.12; oracleSystem `README.md`, "D21 asset freeze and the gap-fix flow"). So pause the asset first (`pauseAssets`), run step 4 while it is paused, then `poppie state release --label <label> --operator NAME --reason WHY`; the next push unpauses it. The release is rejected until the keeper holds the name (`operator_hold_set`, at its next cycle after the pause; oracleSystem `internal/state/oplog.go` `applyOp`).
 - **Verify:** `getAssetConfig(asset)` shows the new `lastPrice` and a fresh `lastPriceTimestamp`; no D21 pause fired; the keeper's next push lands without `CircuitBreakerTriggered`.
 
 ### R2. Full-wipe recovery and re-seed after a pause
@@ -317,7 +320,7 @@ export ORACLE_SAFE=0x… MS_OPS=0x… EMERGENCY_SAFE=0x… RESERVE_SAFE=0x…
   1. Find the cause. If the keeper key paused without a D21 request, it may be compromised: do R4 **first**, or the attacker pauses again.
   2. Leave out names held for issuer reasons (split pending, delisted, Reality trips). Re-seed them once resolved.
   3. Compute prices as for a listing seed (`seed-prices.py` method). Do it in a priced session, close to a keeper run, so the push is within the breaker.
-  4. Register every intent, then fill the pre-built re-seed batch: `adminSetPrice` per name. About 12M gas at 500 names; one transaction fits Arbitrum's 32M. Simulate, sign, execute.
+  4. Register every intent (section 5.6), then fill the pre-built re-seed batch: `adminSetPrice` per name. About 12M gas at 500 names; one transaction fits Arbitrum's 32M. Simulate, sign, execute.
   5. Release each name's keeper hold: `poppie state release --label <label> --operator NAME --reason WHY` (on Fly: `fly ssh console -C "/poppie state release ..."`; `Keeper.md` K-55). The service applies it within seconds; the next keeper cycle (within 30 minutes) pushes and unpauses the asset, and the keeper drops the released hold once it sees the asset unpaused. A new listing is seeded the same way: configure, pause, `adminSetPrice`, release.
 - **Verify:** an `AssetUnpaused` for every paused name; `getAssetConfig` shows `paused = false`; `getPrice` and a router quote succeed. Any name whose push tripped the breaker: redo step 4 for it.
 
@@ -328,9 +331,9 @@ export ORACLE_SAFE=0x… MS_OPS=0x… EMERGENCY_SAFE=0x… RESERVE_SAFE=0x…
 - **Who:** incident lead; Oracle Safe; `MS_OPS`.
 - **Steps:**
   1. Do not unpause anything yet. The asset pause holds against the Oracle Safe: an admin re-price does not unpause, and a keeper push at market then reverts `CircuitBreakerTriggered` against the attacker's price (fork-verified on C, 2026-12-11).
-  2. Identify the triggering transaction: which Safe or key, who signed, whether a planned change exists (Safe queue, intent registry, change log).
+  2. Identify the triggering transaction: which Safe or key, who signed, whether a planned change exists (Safe queue, intent registry (section 5.6), change log).
   3. **False positive** (planned change, intent missing or mistyped, or a stale market reference):
-     - asset pause: re-register the intent and re-seed with R2;
+     - asset pause: re-register the intent (section 5.6) and re-seed with R2;
       - hub pause: if the control change is to be undone, revert it first, while the hub is still paused (reverting after the unpause fires a new F2); then `MS_OPS` calls `cast calldata "unpause(address)" $HUB` to `$P1` (and raises the borrow cap back if the freeze service lowered it);
      - record why it fired and fix the cause (process or monitor).
   4. **Real:** treat as R5 (Oracle Safe) or R6 (`MS_OPS`), or R4 for keeper-related changes. Keep every pause in place and renew the P1 pause before `pausedUntil` (R15).
@@ -344,13 +347,13 @@ export ORACLE_SAFE=0x… MS_OPS=0x… EMERGENCY_SAFE=0x… RESERVE_SAFE=0x…
 - **Who:** keeper operator; Oracle Safe.
 - **Steps:**
   1. Halt, then stop the keeper service. With the reference keeper: `poppie state halt --operator NAME --reason "keeper failover"` (R7; the running service applies it within seconds), then stop the machine.
-  2. If compromise is suspected, disable the push service account: `gcloud iam service-accounts disable <push SA>`. This stops all signing at once (oracleSystem `infra/README.md`).
+  2. If compromise is suspected, disable the push service account: `gcloud iam service-accounts disable <push SA>`. This stops all signing at once (oracleSystem branch `v2` `infra/README.md`; removed in v3, git history).
   3. Check the standby key's address (`poppie key address --key <key version>`) and balance (at least the warning level, `Parameters.md`, section 6).
-  4. Register the planned `setKeeper` with the monitor, or plan the `MS_OPS` P1 unpause it triggers (section 5.6).
+  4. Register the planned `setKeeper` with the monitor, or plan the `MS_OPS` P1 unpause it triggers (section 5.6; the reference has no registry, so plan the unpause).
   5. Oracle Safe: `cast calldata "setKeeper(address)" $STANDBY` to `$ORACLE`. Simulate, sign, execute.
   6. Point the service at the standby key (`POPPIE_KMS_KEY_NAME`), start it, then `poppie state unhalt --operator NAME --reason WHY`.
   7. If anything was paused, re-seed (R2).
-  8. Afterwards, provision a new standby key. That needs the deny-policy removal procedure (oracleSystem `infra/README.md`, "Rotating the keeper key"). Do not run it during the incident.
+  8. Afterwards, provision a new standby key. That needs the deny-policy removal procedure (oracleSystem branch `v2` `infra/README.md`, "Rotating the keeper key"; removed in v3, git history). Do not run it during the incident.
 - **Verify:** `cast call $ORACLE "keeper()(address)"` returns the standby; a `KeeperUpdated` event; the next `PricesRefreshed` comes from the new address.
 - **Note:** under the production deny policy a new key version cannot be created during an incident, hence the pre-provisioned standby (section 2.3).
 
@@ -383,10 +386,10 @@ export ORACLE_SAFE=0x… MS_OPS=0x… EMERGENCY_SAFE=0x… RESERVE_SAFE=0x…
 
 ### R7. Keeper halt latch
 
-- **Trigger:** every cycle exits at once with `halted` (page), and the monitor reports the latch. The latch trips after 3 consecutive run-level failures (profile `keeper.halt_failure_streak`, 3; oracleSystem `internal/state/state.go` `State.RecordFailure`), or when a person runs `poppie state halt`. Run-level failures include RPC, signer, no chunk landing, keeper-address mismatch and low balance (`Keeper.md`, K-44). Unreadable keeper state is not a failed cycle: the keeper does not start (K-52).
+- **Trigger:** every cycle exits at once with `halted` (page), and the monitor reports the latch. The latch trips after 3 consecutive run-level failures (profile `keeper.halt_failure_streak`, 3; oracleSystem `internal/state/state.go` `State.RecordFailure`), or when a person runs `poppie state halt`. Run-level failures include RPC, signer, no chunk landing, keeper-address mismatch and low balance (`Keeper.md`, K-44). Unreadable keeper state is not a failed cycle: the keeper does not price; it pages `state_unavailable` and answers 503 (K-52).
 - **Goal:** pushes resume only once the cause is fixed.
 - **Who:** keeper operator.
-- **Steps** (reference tooling `poppie state ...`; the latch is the `halt` field of the keeper state (`state.json`; on C a file on the Fly volume); on Fly prefix each command with `fly ssh console -C "/poppie ..."`):
+- **Steps** (reference tooling `poppie state ...`; the latch is the `halt` field of the keeper state (`state.json`; on C the GCS object `gs://poppie-keeper-state/arbitrum-c/state.json`); on Fly prefix each command with `fly ssh console -C "/poppie ..."`):
   1. `poppie state show` shows the halt reason, time and failure streak.
   2. Fix the cause: RPC, KMS signing or timeout, low keeper balance, no chunk landing, or keeper-address mismatch. **An unexplained keeper-address mismatch may mean the keeper slot was changed: go to R5.**
   3. `poppie state unhalt --operator NAME --reason WHY`. The running service applies it within seconds and pushes resume on the next cycle.
@@ -466,7 +469,7 @@ Background: Reality's admin Safe can execute a registry action from 24 h before 
   1. Check Chainlink's status and the credentials. Escalate to Chainlink.
   2. Names go stale after `maxPriceAge`. Stale names block borrowing, so no extra freeze is needed.
   3. Do not push the second source's price (D11) and do not widen staleness.
-  4. Only if a long outage leaves unhealthy accounts that cannot be liquidated: targeted `adminSetPrice` (R1) from two agreeing independent sources, intents registered, Oracle Safe decision. The price goes stale again after `maxPriceAge`.
+  4. Only if a long outage leaves unhealthy accounts that cannot be liquidated: targeted `adminSetPrice` (R1, including its reference-keeper order) from two agreeing independent sources, intents registered, Oracle Safe decision. The price goes stale again after `maxPriceAge`.
 
 ### R14. All second sources down
 
@@ -512,7 +515,7 @@ Background: Reality's admin Safe can execute a registry action from 24 h before 
 - **Steps:**
   1. Before the ex-date: check the name's LTV buffer exceeds the dividend. If not, close its supply cap and cut its borrow LTV ahead (`../design/Design.md`, "Corporate actions", item 1).
   2. Prepare the `adminSetPrice` for the ex-date open: ex-dividend market price × multiplier.
-  3. At the open the keeper skips the name (`guard_skip`) and it goes stale. Register the intent and land the `adminSetPrice` (R1). The keeper resumes.
+  3. At the open the keeper skips the name (`guard_skip`) and it goes stale. Register the intent and land the `adminSetPrice` (R1, including its reference-keeper order). The keeper resumes.
 - **Do not widen the breaker** with `setAssetThresholds` instead: widening fires D21 (P1 pause on every hub) and opens the name to larger mis-pushes.
 
 ### R20. Reality pause or freeze of a token or escrow
@@ -527,7 +530,7 @@ Background: Reality's admin Safe can execute a registry action from 24 h before 
 - **Steps:**
   1. P1 guardian pause on every hub (stops new borrowing against collateral whose USD value is now overstated relative to USDC, or the reverse).
   2. Close supply caps on the hubs (emergency key) so no new USDC is deposited at a wrong rate.
-  3. `MS_OPS` decides, with the price evidence, whether to keep the fixed rate (a short depeg) or route USDC to a market feed (a router `govSetConfig`; register the control intent with the monitor first, `Monitor.md`, D21).
+  3. `MS_OPS` decides, with the price evidence, whether to keep the fixed rate (a short depeg) or route USDC to a market feed (a router `govSetConfig`; register the control intent with the monitor first, section 5.6).
 - **Verify:** `paused` on P1 for each hub; caps read back; the router route for USDC matches the decision.
 - **Who:** on-call; `MS_OPS` for the routing decision.
 
