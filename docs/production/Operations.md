@@ -61,8 +61,8 @@ Why one key per freeze instance: two instances on one key would race the nonce; 
 
 - **Keeper key:** Google Cloud KMS, HSM protection, `EC_SIGN_SECP256K1_SHA256` (D14). Apply the full hardening in oracleSystem branch `v2` `infra/README.md` (removed in v3; git history), "Security hardening (prod)": the IAM role split, deny policies on key-version create, destroy and restore, VPC Service Controls, the HSM-only and secp256k1-only org constraints, no service-account keys, and audit logs with alerts on KMS tamper attempts.
   - **The BSC production stack runs without this hardening.** `infra/Pulumi.prod.yaml` (branch `v2`) leaves `projectNumber` and `orgId` commented out. The Arbitrum production project must enable it.
-  - **Pre-provision the standby keeper key.** The deny policy blocks `cryptoKeyVersions.create` for every principal. Creating a key version during an incident means removing the deny policy through Pulumi with hardware-key 2FA (oracleSystem branch `v2` `infra/README.md`, "Rotating the keeper key"). That is too slow for failover. So create a standby key at setup, with the same IAM, fund its address, and record it as "standby, never running". Failover is then only a `setKeeper` (R4). After a failover, provision the next standby with the deny-policy procedure.
-  - Per-signature timeout: `POPPIE_KMS_SIGN_TIMEOUT`, 15 s (KEEP-9).
+  - **Pre-provision the standby keeper key.** The deny policy blocks `cryptoKeyVersions.create` for every principal. Creating a key version during an incident means removing the deny policy through Pulumi with hardware-key 2FA (oracleSystem branch `v2` `infra/README.md`, "Rotating the keeper key"). That is too slow for failover. So create a standby key at setup, with the same IAM, fund its address, list the address in the keeper profile's `standby_keepers` (`Keeper.md`, K-59B), and record it as "standby, never running". Failover is then only a `setKeeper` and starting the standby (R4). After a failover, provision the next standby with the deny-policy procedure.
+  - Per-signature timeout: profile `sender.sign_timeout`, 15 s (KEEP-9).
 - **Freeze service and cap steward keys:** KMS HSM, each in its own service account, IAM limited to that service.
 - **Safe owners:** one hardware wallet per person, seed backed up offline. No browser-only owners. Post-quantum owners are later work (POP-110).
 - **Gas:** every service key needs ETH. The keeper, the standby keeper key and each freeze key use the one balance rule in `Parameters.md`, section 6 (floor 0.01 ETH, warning 0.05 ETH at launch scale). **A freeze key with no ETH cannot freeze**, so its balance alerts at page level (M-82).
@@ -348,12 +348,12 @@ export ORACLE_SAFE=0x… MS_OPS=0x… EMERGENCY_SAFE=0x… RESERVE_SAFE=0x…
 - **Steps:**
   1. Halt, then stop the keeper service. With the reference keeper: `poppie state halt --operator NAME --reason "keeper failover"` (R7; the running service applies it within seconds), then stop the machine.
   2. If compromise is suspected, disable the push service account: `gcloud iam service-accounts disable <push SA>`. This stops all signing at once (oracleSystem branch `v2` `infra/README.md`; removed in v3, git history).
-  3. Check the standby key's address (`poppie key address --key <key version>`) and balance (at least the warning level, `Parameters.md`, section 6).
+  3. Check the standby key's address (`poppie key address --key <key version>`) and balance (at least the warning level, `Parameters.md`, section 6). The address must already be in the keeper profile's `standby_keepers`.
   4. Register the planned `setKeeper` with the monitor, or plan the `MS_OPS` P1 unpause it triggers (section 5.6; the reference has no registry, so plan the unpause).
   5. Oracle Safe: `cast calldata "setKeeper(address)" $STANDBY` to `$ORACLE`. Simulate, sign, execute.
-  6. Point the service at the standby key (`POPPIE_KMS_KEY_NAME`), start it, then `poppie state unhalt --operator NAME --reason WHY`.
+  6. Point the service at the standby key (`POPPIE_KMS_KEY_NAME`), start it, then `poppie state unhalt --operator NAME --reason WHY`. The standby refuses to start unless its address is in `standby_keepers` and is `oracle.keeper()`, so start it after step 5 lands.
   7. If anything was paused, re-seed (R2).
-  8. Afterwards, provision a new standby key. That needs the deny-policy removal procedure (oracleSystem branch `v2` `infra/README.md`, "Rotating the keeper key"; removed in v3, git history). Do not run it during the incident.
+  8. Afterwards, provision a new standby key. That needs the deny-policy removal procedure (oracleSystem branch `v2` `infra/README.md`, "Rotating the keeper key"; removed in v3, git history). Its address also needs a `standby_keepers` profile change and a build. Do not run it during the incident.
 - **Verify:** `cast call $ORACLE "keeper()(address)"` returns the standby; a `KeeperUpdated` event; the next `PricesRefreshed` comes from the new address.
 - **Note:** under the production deny policy a new key version cannot be created during an incident, hence the pre-provisioned standby (section 2.3).
 
@@ -459,7 +459,7 @@ Background: Reality's admin Safe can execute a registry action from 24 h before 
 
 ### R12. Arbitrum sequencer outage
 
-- **Trigger:** `M-x (sequencer down)`; keeper `sequencer_gate` (Error). The keeper reads Chainlink's L2 sequencer uptime feed and does not push while down or for 20 min after a restart (`POPPIE_SEQUENCER_GRACE`, KEEP-17).
+- **Trigger:** `M-x (sequencer down)`; keeper `sequencer_gate` (Error). The keeper reads Chainlink's L2 sequencer uptime feed and does not push while down or for 20 min after a restart (profile `keeper.sequencer_grace`, KEEP-17).
 - **Steps:** nothing on-chain can be done while the sequencer is down (Safe transactions do not land). After restart: wait out the grace; watch for names that come back beyond the breaker (R1); watch liquidations, which resume on the first push. Do not widen staleness to "help": it fires D21 and lets old prices be used.
 
 ### R13. Chainlink Data Streams outage
