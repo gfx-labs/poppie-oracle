@@ -12,7 +12,7 @@ USDC lending on Euler V2 (Arbitrum One) against tokenized US stocks and ETFs. Re
 - **Escrows** with `skim` disabled by the stock hook config `(address(0), OP_SKIM)`; no escrow hook (P2 parked).
 - **No Euler Earn vault and no timelocks** (D12, D13).
 - **A keeper**, one long-lived process, that pushes one price per name every 30 minutes from one KMS key (D14), after blocking checks: the stock price must agree with an independent second source, and every issuer multiplier step must be explained (D11). The reference keeper (oracleSystem `v3`) is an MVP: it runs on instance C with test-tier stand-ins for the signer, state store, RPC and second source, and refuses to start in its production tier until they are swapped (`README.md`, "MVP to production").
-- **An automated freeze** (D21): an unexpected admin price write pauses that asset; an unplanned control change pauses borrowing on every hub. Tighten-only; never an unpause or raise. The asset freeze is built in the reference keeper; the monitor and the control freeze are specified, not built.
+- **An automated freeze** (D21): an unexpected admin price write pauses that asset; an unplanned control change pauses borrowing on every hub. Tighten-only; never an unpause or raise. The asset freeze is built in the reference keeper; the monitor and the control freeze are built as a reference on instance C (`arbitrumTest/Monitor.md`).
 
 ## Trust model
 
