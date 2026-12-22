@@ -16,7 +16,7 @@ The goal is a functional MVP and proof of concept handed to the production team.
 | Second price source (D11) | Alpaca free IEX feed, gate on for the regular session only (tolerance 1%, max quote age 5 min, placeholders). Extended hours and overnight are planned skips: IEX trades 08:00-17:00 ET | One or two contracted real-time vendors that cover the priced sessions, tolerances calibrated (K-15 to K-22) | POP-119, POP-118 |
 | Data Streams DON signature verification | Implemented in the reference: off-chain ECDSA, f+1 distinct signers from the Arbitrum verifier proxy config (K-14) | Nothing to swap: the production tier refuses to start without it | POP-123 |
 | Paging | Discord webhook from the keeper | A paging tool with escalation, acknowledgement and an API (`production/Monitor.md`, section 8) | POP-119 |
-| Monitor and freeze service | Not built. Specified in `production/Monitor.md`. The F1 asset freeze runs in the keeper | Watcher, risk runner, alert router, intent registry, F2 freeze, and the choice of where the D21 trigger lives | POP-114, POP-119 |
+| Monitor and freeze service | Built as a reference (watcher, catalogue, freeze service) on instance C; results in `arbitrumTest/Monitor.md`. The F1 asset freeze runs in the keeper | Paging vendor, KMS/HSM freeze keys, a paid log RPC, governor and Safes, the intent registry, risk metrics R1-R10 and positions, and the rest of the not-built list (`production/Monitor.md`, section 8.1) | POP-114, POP-119 |
 | Deploy roles | Dev wallet (EOA) holds every admin role on instance C | Safes and KMS keys for every role, deploy from a fresh EOA then hand-off (`production/Operations.md`, section 4) | POP-14 |
 | Calibration values | Placeholders in `production/Parameters.md` | Calibrated values from shadow data | POP-118 |
 | Counsel positions | Open | Positions recorded on the items in `production/Operations.md`, section 6.2 | POP-120 |
@@ -28,7 +28,7 @@ The goal is a functional MVP and proof of concept handed to the production team.
 - P1 `HubGuard` on the hub (D19): hourly borrow limit, guardian pause, borrower screening; fee 0 (D16); flash loans off.
 - Escrows on the stock hook config `(address(0), OP_SKIM)`; no Euler Earn; no timelocks (D12, D13).
 - Oracle Safe for the oracle admin; `MS_OPS` through `GovernorAccessControlEmergency`; one KMS keeper key with a standby (D12–D14).
-- D21 automated freeze: the asset freeze (F1) is built in the reference keeper (in-process), not in a monitor; the monitor and the control freeze (F2) are specified, not built (`production/Monitor.md`, section 5).
+- D21 automated freeze: the asset freeze (F1) is built in the reference keeper (in-process); the control freeze (F2) is built as a reference in the monitor's freeze service and tested on a fork and live on C (`production/Monitor.md`, section 5; `arbitrumTest/Monitor.md`).
 - Exit through third parties via Reality's RFQ (CoW, 0x, 1inch Fusion, UniswapX) and the Uniswap pools; no KYB redemption and no Poppie liquidator (D9).
 - Deploy with the current scripts from a fresh EOA, then hand every role to the KMS keys and Safes (`production/Operations.md`, section 4).
 - xStocks and other issuers parked (POP-72); P2 escrow guard parked; the P3–P5 hardening contracts were deleted (git history, tag `pre-handoff-2026-12`).
@@ -36,7 +36,7 @@ The goal is a functional MVP and proof of concept handed to the production team.
 ## Start here, by role
 
 - **Production build team:** `production/Parameters.md` → `production/Operations.md` (roles, checks, launch, runbooks) → `production/Keeper.md` → `production/Monitor.md`.
-- **Reviewer or auditor:** `design/Design.md` (D1–D21, risk register, R1–R10) → `design/P1-HubGuard.md` → `evidence/Contracts.md`.
+- **Reviewer or auditor:** `design/Design.md` (D1–D21, risk register, R1–R10) → `design/P1-HubGuard.md` → `evidence/Contracts.md` → `arbitrumTest/Monitor.md`.
 - **Risk and issuer:** `issuerResearch/Reality.md` → `evidence/TenderlyAnalysis.md`.
 - **One-page summary:** `Overview.md`.
 
@@ -62,7 +62,8 @@ The goal is a functional MVP and proof of concept handed to the production team.
 | POP-98 | Test instance C |
 | POP-110 | Post-quantum keeper account and Safe owners |
 | POP-111 | rToken limit orders in the app |
-| POP-114 | Reference monitor prototype |
+| POP-114 | Reference monitor (built on C; `arbitrumTest/Monitor.md`) |
+| POP-129 | Reference monitor soak on Fly (48 h from 2026-12-22 17:15 UTC) and known gaps |
 | POP-115 | Rate curve (IRM) method |
 | POP-72 | Later issuers |
 | POP-95, POP-109 | BSC keeper fixes |
@@ -73,6 +74,7 @@ The goal is a functional MVP and proof of concept handed to the production team.
 | --- | --- |
 | `production/` | `production/Parameters.md` (values, method, status, manifest keys), `production/Operations.md` (roles and keys, listing checks, `CheckConfig`, launch, on-call, runbooks R1–R22), `production/Keeper.md` (requirements K-n, codes, configuration, vendors), `production/Monitor.md` (alert catalogue M-n, D21 freeze) |
 | `design/` | `design/Design.md` (rationale and decisions D1–D21), `design/P1-HubGuard.md` (P1 specification, code map, audit scope), `design/KeeperAccount.md` (post-quantum keeper slot; implemented, not deployed) |
+| `arbitrumTest/` | `arbitrumTest/README.md` (index), `arbitrumTest/Monitor.md` (reference monitor and freeze service: fork timing, failure drills, live staging on C) |
 | `evidence/` | `evidence/Contracts.md` (oracle, adapter and stock Euler findings), `evidence/Keeper.md` (keeper prototype findings), `evidence/TenderlyAnalysis.md` (exit route, exit depth, fixtures, governance batches), `evidence/RealitySplitRehearsal.md`, `evidence/TestInstanceC.md`; raw data in `evidence/data/` |
 | `issuerResearch/` | `issuerResearch/README.md` (issuer comparison), `issuerResearch/Reality.md`, `issuerResearch/xStocks.md`, `issuerResearch/Robinhood.md`, `issuerResearch/Dinari-Ondo.md`, `issuerResearch/HONx-Multiplier-Incident.md`; raw data in `issuerResearch/data/` |
 
