@@ -524,6 +524,7 @@ Built in part:
 | M-68 | The guardian-key role check is reported as M-66 |
 | M-97 | No calendar: an `ActionExecuted` on a listed token at or after its effective time pages |
 | M-98 | No page when the hold runs into a priced session |
+| Process start | A freeze service that refuses to start stops the whole process, the watcher included (`cmd/monitor/main.go` `run`, `freeze_refused`) |
 
 ## Appendix A. Topics and selectors
 
